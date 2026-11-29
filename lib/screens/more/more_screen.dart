@@ -11,6 +11,7 @@ import '../auth/login_sheet.dart';
 import '../../state/nav_state.dart';
 import 'comparisons_screen.dart';
 import 'companies_directory_screen.dart';
+import '../design/design_hub_screen.dart';
 import 'favorites_screen.dart';
 import 'my_trips_screen.dart';
 import 'orders_screen.dart';
@@ -136,6 +137,10 @@ class _MoreScreenState extends State<MoreScreen> with LiveReload<MoreScreen> {
             _MenuItem(FontAwesomeIcons.kaaba, const Color(0xFFFBF5E8),
                 const Color(0xFFB8892F), tr('more_menu.companies'),
                 onTap: () => _push(context, const CompaniesDirectoryScreen())),
+            // 2026-11-30: «صمم عمرتك» under the offices directory.
+            _MenuItem(FontAwesomeIcons.wandMagicSparkles, const Color(0xFFFBF5E8),
+                const Color(0xFFB8892F), tr('more_menu.design_umrah'),
+                onTap: () => _push(context, const DesignHubScreen())),
           ]),
           _MenuSection(items: [
             _MenuItem(FontAwesomeIcons.solidHeart, const Color(0xFFFFE4E4),

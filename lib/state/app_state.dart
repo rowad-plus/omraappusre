@@ -7,6 +7,7 @@ import '../models/design_option.dart';
 import '../models/design_request.dart';
 import '../models/api_post.dart';
 import '../models/api_tracking.dart';
+import '../models/api_hotel.dart';
 import '../models/api_trip.dart';
 import '../models/country.dart';
 import '../models/schedule_result.dart';
@@ -438,6 +439,16 @@ class AppState extends ChangeNotifier {
   /// opened from a featured-company card or the provider scroller. Returns
   /// null on any failure (missing/inactive company, network error) so the
   /// screen can show a clean "not found" state instead of crashing.
+  /// 2026-11-30: native hotel page (GET /hotels/{id}); null on any failure.
+  Future<ApiHotelPage?> fetchHotelPage(int id) async {
+    try {
+      final res = await api.get('/hotels/$id') as Map<String, dynamic>;
+      return ApiHotelPage.fromJson(res);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<ApiCompany?> fetchCompany(int id) async {
     try {
       final res = await api.get('/companies/$id') as Map<String, dynamic>;

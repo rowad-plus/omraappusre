@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/trip_tier_style.dart';
 import '../../l10n/translations.dart';
@@ -16,7 +15,9 @@ import '../../widgets/h_scroll_auto.dart';
 import '../../widgets/trip_card_parts.dart';
 import '../../widgets/trip_media_grid.dart';
 import 'dart:ui' show ImageFilter;
+import '../../models/api_hotel.dart';
 import '../auth/login_sheet.dart';
+import '../hotel/hotel_screen.dart';
 import '../booking/booking_sheet.dart';
 
 class _ProgStep {
@@ -225,7 +226,6 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 children: [
                   _buildImageHeader(t),
                   _buildTitleBlock(t),
-                  _buildPriceRow(t),
                   _section(
                     icon: FontAwesomeIcons.route,
                     title: tr('trip.detail.section_route'),
@@ -284,14 +284,15 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                           _oneWayRow(tr('trip.detail.one_way_back'), _detail!.priceReturnOnly!, _detail!.currency),
                       ]),
                     ),
-                  if ((_detail?.videos ?? const []).isNotEmpty)
+                  if ((_detail?.videos ?? const []).isNotEmpty ||
+                      (_detail?.images ?? const []).length > 1)
                     _section(
-                      icon: FontAwesomeIcons.video,
-                      title: tr('trip.detail.section_videos'),
+                      icon: FontAwesomeIcons.photoFilm,
+                      title: tr('trip.detail.section_media'),
                       // 2026-11-30: square tiles side by side (3 per row);
                       // tap opens the video full screen.
                       child: TripMediaGrid(
-                          images: const [],
+                          images: _detail?.images ?? const [],
                           videos: _detail!.videos,
                           poster: (_detail?.images ?? const []).isNotEmpty ? _detail!.images!.first : null),
                     ),
@@ -313,16 +314,16 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                         for (final f in t.feats)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 11, vertical: 5),
+                                horizontal: 12, vertical: 7),
                             decoration: BoxDecoration(
-                              color: AppColors.bg,
-                              border: Border.all(color: AppColors.border),
+                              color: AppColors.brandSoft,
+                              border: Border.all(color: AppColors.brandLine),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child:
                                 Row(mainAxisSize: MainAxisSize.min, children: [
-                              const FaIcon(FontAwesomeIcons.check,
-                                  size: 11, color: AppColors.green),
+                              const FaIcon(FontAwesomeIcons.circleCheck,
+                                  size: 12, color: AppColors.brand),
                               const SizedBox(width: 5),
                               Text(tr(f),
                                   style: const TextStyle(
@@ -454,9 +455,14 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: h.url == null
+          // 2026-11-30: the hotel's own page inside the app (was a web view).
+          onTap: hotelPageIdFromUrl(h.url) == null
               ? null
-              : () => launchUrl(Uri.parse(h.url!), mode: LaunchMode.inAppBrowserView),
+              : () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => HotelScreen(
+                      hotelId: hotelPageIdFromUrl(h.url)!,
+                      fallbackName: h.name,
+                      fallbackImage: h.image))),
           child: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
@@ -491,7 +497,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                       padding: const EdgeInsets.only(top: 3),
                       child: Text(sub, style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
                     ),
-                  if (h.url != null)
+                  if (hotelPageIdFromUrl(h.url) != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(tr('trip.detail.hotel_open'),
@@ -499,7 +505,13 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                     ),
                 ]),
               ),
-              if (h.url != null) const FaIcon(FontAwesomeIcons.chevronLeft, size: 13, color: AppColors.muted),
+              if (hotelPageIdFromUrl(h.url) != null)
+                FaIcon(
+                    Directionality.of(context) == TextDirection.rtl
+                        ? FontAwesomeIcons.chevronLeft
+                        : FontAwesomeIcons.chevronRight,
+                    size: 13,
+                    color: AppColors.muted),
             ]),
           ),
         ),
@@ -510,7 +522,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
   Widget _buildImageHeader(Trip t) {
     final imgs = _headerImages(t);
     return SizedBox(
-      height: 270,
+      height: 300 + MediaQuery.of(context).padding.top,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -549,31 +561,26 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             ),
           ),
           if (imgs.length > 1)
-            Positioned(
-              bottom: 10,
-              left: 0,
-              right: 0,
+            PositionedDirectional(
+              bottom: 30,
+              end: 14,
               child: IgnorePointer(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < imgs.length && i < 12; i++)
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        width: i == _headerIndex.clamp(0, imgs.length - 1) ? 16 : 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: i == _headerIndex.clamp(0, imgs.length - 1) ? Colors.white : Colors.white54,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                  ],
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                      color: Colors.black54, borderRadius: BorderRadius.circular(20)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const FaIcon(FontAwesomeIcons.solidImage, size: 10, color: Colors.white),
+                    const SizedBox(width: 5),
+                    Text('${_headerIndex.clamp(0, imgs.length - 1) + 1} / ${imgs.length}',
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                  ]),
                 ),
               ),
             ),
           PositionedDirectional(
-            top: 10,
+            top: MediaQuery.of(context).padding.top + 10,
             start: 14,
             child: _circleBtn(
                 Directionality.of(context) == TextDirection.rtl
@@ -582,7 +589,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 () => Navigator.of(context).maybePop()),
           ),
           PositionedDirectional(
-            top: 10,
+            top: MediaQuery.of(context).padding.top + 10,
             end: 14,
             child: _circleBtn(
               FontAwesomeIcons.solidHeart,
@@ -591,7 +598,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             ),
           ),
           PositionedDirectional(
-            top: 10,
+            top: MediaQuery.of(context).padding.top + 10,
             end: 62,
             child: _circleBtn(
               FontAwesomeIcons.scaleBalanced,
@@ -601,7 +608,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
           ),
           if (t.apiId != null)
             PositionedDirectional(
-              top: 10,
+              top: MediaQuery.of(context).padding.top + 10,
               end: 110,
               child: Builder(
                 builder: (btnContext) => _circleBtn(
@@ -612,8 +619,8 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
             ),
           if (t.vip || t.premium)
             PositionedDirectional(
-              top: 90,
-              end: 12,
+              top: MediaQuery.of(context).padding.top + 56,
+              end: 14,
               child: Builder(builder: (context) {
                 final tier = TripTierStyle.of(vip: t.vip, premium: t.premium);
                 return Container(
@@ -679,111 +686,94 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     );
   }
 
+  /// 2026-11-30 redesign: rounded card pulled up over the photos — title,
+  /// hotel, then quick-fact tiles (duration, type, date, hotel stars).
   Widget _buildTitleBlock(Trip t) {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(tr(t.title),
-              style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.text)),
-          const SizedBox(height: 6),
-          Row(children: [
-            const FaIcon(FontAwesomeIcons.solidBuilding,
-                size: 11, color: AppColors.muted),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(tr(t.hotel),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-            ),
-            const SizedBox(width: 8),
-            Text('|', style: TextStyle(color: AppColors.border)),
-            const SizedBox(width: 8),
-            Text(t.stars,
-                style: const TextStyle(fontSize: 12, color: AppColors.gold)),
-          ]),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 5,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-                decoration: BoxDecoration(
-                  color: t.isGreen ? AppColors.greenLight : AppColors.blueLight,
-                  borderRadius: BorderRadius.circular(20),
+    final facts = <(FaIconData, String, String)>[
+      (FontAwesomeIcons.solidClock, tr('trip.detail.days_short'), '${tr(t.days)} ${tr('trip.days.unit')}'),
+      (FontAwesomeIcons.users, tr('trip.detail.type_short'), tr(t.type)),
+      (FontAwesomeIcons.solidCalendar, tr('trip.detail.label_trip_date'), tr(t.date)),
+      if (t.stars.trim().isNotEmpty)
+        (FontAwesomeIcons.hotel, tr('trip.detail.stars_short'), t.stars),
+    ];
+    return Transform.translate(
+      offset: const Offset(0, -20),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+        decoration: _cardDeco(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr(t.title),
+                style: const TextStyle(
+                    fontSize: 19,
+                    height: 1.35,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.text)),
+            if (t.hotel.isNotEmpty && t.hotel != t.provider) ...[
+              const SizedBox(height: 6),
+              Row(children: [
+                const FaIcon(FontAwesomeIcons.solidBuilding,
+                    size: 11, color: AppColors.brand),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(tr(t.hotel),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
                 ),
-                child: Text(tr(t.type),
-                    style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: t.isGreen ? AppColors.green : AppColors.blue)),
-              ),
-              const Text('·', style: TextStyle(color: AppColors.muted)),
-              const FaIcon(FontAwesomeIcons.solidCalendar,
-                  size: 10, color: AppColors.muted),
-              // "7 أيام" — the bare number read like a stray digit, and the
-              // old third item showed the raw trip type ("vip").
-              Text('${tr(t.days)} ${tr('trip.days.unit')}',
-                  style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+              ]),
             ],
-          ),
-        ],
+            const SizedBox(height: 14),
+            Row(children: [
+              for (var i = 0; i < facts.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: _factTile(facts[i].$1, facts[i].$2, facts[i].$3)),
+              ],
+            ]),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildPriceRow(Trip t) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: const BoxDecoration(
-        color: AppColors.bg,
-        border:
-            Border.symmetric(horizontal: BorderSide(color: AppColors.border)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr(t.price),
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: t.accent)),
-            ]),
-          ),
-          const SizedBox(width: 10),
-          GestureDetector(
-            onTap: _openBooking,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-              decoration: BoxDecoration(
-                  color: t.accent, borderRadius: BorderRadius.circular(11)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const FaIcon(FontAwesomeIcons.solidCalendarCheck,
-                    size: 13, color: Colors.white),
-                const SizedBox(width: 6),
-                Text(tr('trip.detail.book_now'),
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800)),
-              ]),
-            ),
-          ),
+  Widget _factTile(FaIconData icon, String label, String value) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.brandSoft,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.brandLine),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          FaIcon(icon, size: 14, color: AppColors.brand),
+          const SizedBox(height: 6),
+          Text(value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.text)),
+          const SizedBox(height: 2),
+          Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+        ]),
+      );
+
+  BoxDecoration _cardDeco() => BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+              color: const Color(0xFF785A1E).withValues(alpha: 0.07),
+              blurRadius: 16,
+              offset: const Offset(0, 6)),
         ],
-      ),
-    );
-  }
+      );
 
   Widget _section(
       {required FaIconData icon,
@@ -791,22 +781,30 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       required Widget child,
       bool sample = false}) {
     return Container(
-      color: Colors.white,
-      margin: const EdgeInsets.only(top: 6),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       padding: const EdgeInsets.all(14),
+      decoration: _cardDeco(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            FaIcon(icon, size: 13, color: AppColors.gold),
-            const SizedBox(width: 6),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                  color: AppColors.brandSoft,
+                  borderRadius: BorderRadius.circular(8)),
+              alignment: Alignment.center,
+              child: FaIcon(icon, size: 13, color: AppColors.brand),
+            ),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
                       color: AppColors.text)),
             ),
             if (sample) ...[
@@ -1030,9 +1028,11 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     );
   }
 
+  /// 2026-11-30: price on the start side, a wide gold book button on the end.
   Widget _stickyBottom(Trip t) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: EdgeInsets.fromLTRB(
+          16, 10, 16, 10 + MediaQuery.of(context).padding.bottom),
       decoration: BoxDecoration(
         color: Colors.white,
         border: const Border(top: BorderSide(color: AppColors.border)),
@@ -1045,43 +1045,53 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            decoration: BoxDecoration(
-                color: AppColors.bg,
-                border: Border.all(color: AppColors.border),
-                borderRadius: BorderRadius.circular(10)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              FaIcon(FontAwesomeIcons.solidCalendar, size: 14, color: t.accent),
-              const SizedBox(width: 5),
-              Text(tr(t.days),
-                  style: TextStyle(
-                      color: t.accent,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700)),
-            ]),
-          ),
-          const SizedBox(width: 10),
           Expanded(
-            child: GestureDetector(
-              onTap: _openBooking,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                decoration: BoxDecoration(
-                    color: t.accent, borderRadius: BorderRadius.circular(10)),
-                alignment: Alignment.center,
-                child:
-                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  const FaIcon(FontAwesomeIcons.solidCalendarCheck,
-                      size: 13, color: Colors.white),
-                  const SizedBox(width: 6),
-                  Text(tr('trip.detail.book_now'),
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700)),
-                ]),
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('trip.detail.price_from'),
+                    style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(tr(t.price),
+                      style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          color: t.accent)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          GestureDetector(
+            onTap: _openBooking,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+              decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [
+                    AppColors.brandLight,
+                    AppColors.brand,
+                    AppColors.brandDark
+                  ]),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                        color: AppColors.brand.withValues(alpha: 0.35),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4)),
+                  ]),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const FaIcon(FontAwesomeIcons.solidCalendarCheck,
+                    size: 14, color: Colors.white),
+                const SizedBox(width: 8),
+                Text(tr('trip.detail.book_now'),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900)),
+              ]),
             ),
           ),
         ],
