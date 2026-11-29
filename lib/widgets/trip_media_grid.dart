@@ -11,7 +11,10 @@ import 'trip_video_player.dart';
 class TripMediaGrid extends StatelessWidget {
   final List<String> images;
   final List<String> videos;
-  const TripMediaGrid({super.key, required this.images, required this.videos});
+  /// Optional trip photo shown dimmed behind each video tile.
+  final String? poster;
+  const TripMediaGrid(
+      {super.key, required this.images, required this.videos, this.poster});
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +25,7 @@ class TripMediaGrid extends StatelessWidget {
           child: CachedNetworkImage(
             imageUrl: images[i],
             fit: BoxFit.cover,
+            memCacheWidth: 360,
             placeholder: (_, __) => Container(color: AppColors.bg),
             errorWidget: (_, __, ___) => Container(
                 color: AppColors.bg,
@@ -33,9 +37,19 @@ class TripMediaGrid extends StatelessWidget {
       for (final v in videos)
         _tile(
           context,
-          child: Container(
-            color: Colors.black,
-            child: const Center(
+          child: Stack(fit: StackFit.expand, children: [
+            const ColoredBox(color: Colors.black),
+            if (poster != null)
+              Opacity(
+                opacity: 0.45,
+                child: CachedNetworkImage(
+                  imageUrl: poster!,
+                  fit: BoxFit.cover,
+                  memCacheWidth: 360,
+                  errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            const Center(
               child: CircleAvatar(
                 radius: 20,
                 backgroundColor: Colors.white24,
@@ -43,7 +57,7 @@ class TripMediaGrid extends StatelessWidget {
                     size: 16, color: Colors.white),
               ),
             ),
-          ),
+          ]),
           onTap: () => _openVideo(context, v),
         ),
     ];
@@ -81,7 +95,7 @@ class TripMediaGrid extends StatelessWidget {
         backgroundColor: Colors.black,
         appBar: AppBar(
             backgroundColor: Colors.black, foregroundColor: Colors.white),
-        body: Center(child: TripVideoPlayer(url: url)),
+        body: Center(child: TripVideoPlayer(url: url, autoPlay: true)),
       ),
     ));
   }
@@ -133,7 +147,16 @@ class _ImageViewerState extends State<_ImageViewer> {
           maxScale: 4,
           child: Center(
             child: CachedNetworkImage(
-                imageUrl: widget.images[i], fit: BoxFit.contain),
+                imageUrl: widget.images[i],
+                fit: BoxFit.contain,
+                memCacheWidth: 1600,
+                placeholder: (_, __) => const Center(
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white54)),
+                errorWidget: (_, __, ___) => const Icon(
+                    Icons.broken_image_outlined,
+                    color: Colors.white54,
+                    size: 40)),
           ),
         ),
       ),

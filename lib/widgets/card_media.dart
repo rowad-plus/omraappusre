@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:visibility_detector/visibility_detector.dart';
+import 'video_slot.dart';
 import '../core/theme/app_colors.dart';
 
 /// Trip card picture area: the company's video plays muted on a loop; else
@@ -35,45 +37,79 @@ class _MutedLoopVideo extends StatefulWidget {
 }
 
 class _MutedLoopVideoState extends State<_MutedLoopVideo> {
-  late final VideoPlayerController _c;
+  VideoPlayerController? _c;
   bool _ready = false;
+  final _key = UniqueKey();
 
-  @override
-  void initState() {
-    super.initState();
-    _c = VideoPlayerController.networkUrl(Uri.parse(widget.url),
+  /// Starts only while the card is on screen, and only one card video in
+  /// the whole app at a time (see [VideoSlot]).
+  void _start() {
+    if (_c != null) return;
+    VideoSlot.claim(this, _stop);
+    final c = VideoPlayerController.networkUrl(Uri.parse(widget.url),
         videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
-    _c.setVolume(0);
-    _c.setLooping(true);
-    _c.initialize().then((_) {
-      if (!mounted) return;
-      _c.setVolume(0);
-      _c.play();
+    _c = c;
+    c.setVolume(0);
+    c.setLooping(true);
+    c.initialize().then((_) {
+      if (!mounted || _c != c) return;
+      c.setVolume(0);
+      c.play();
       setState(() => _ready = true);
-    }).catchError((_) {});
+    }).catchError((_) {
+      if (_c == c) _stop();
+    });
+  }
+
+  void _stop() {
+    final c = _c;
+    if (c == null) return;
+    _c = null;
+    VideoSlot.free(this);
+    c.dispose();
+    if (mounted) setState(() => _ready = false);
   }
 
   @override
   void dispose() {
-    _c.dispose();
+    final c = _c;
+    _c = null;
+    VideoSlot.free(this);
+    c?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_ready) {
-      return widget.poster != null
-          ? CachedNetworkImage(imageUrl: widget.poster!, fit: BoxFit.cover)
-          : widget.fallback;
-    }
-    return FittedBox(
-      fit: BoxFit.cover,
-      clipBehavior: Clip.hardEdge,
-      child: SizedBox(
-        width: _c.value.size.width,
-        height: _c.value.size.height,
-        child: VideoPlayer(_c),
-      ),
+    final c = _c;
+    final Widget child = (!_ready || c == null)
+        ? (widget.poster != null
+            ? CachedNetworkImage(
+                imageUrl: widget.poster!,
+                fit: BoxFit.cover,
+                memCacheWidth: 900,
+                errorWidget: (_, __, ___) => widget.fallback)
+            : widget.fallback)
+        : FittedBox(
+            fit: BoxFit.cover,
+            clipBehavior: Clip.hardEdge,
+            child: SizedBox(
+              width: c.value.size.width,
+              height: c.value.size.height,
+              child: VideoPlayer(c),
+            ),
+          );
+    return VisibilityDetector(
+      key: _key,
+      onVisibilityChanged: (info) {
+        if (!mounted) return;
+        if (info.visibleFraction >= 0.6) {
+          _start();
+        } else if (info.visibleFraction < 0.2) {
+          _stop();
+        }
+      },
+      child: child,
     );
   }
 }
@@ -117,7 +153,13 @@ class _AutoPhotosState extends State<_AutoPhotos> {
         itemCount: widget.photos.length,
         onPageChanged: (i) => setState(() => _i = i),
         itemBuilder: (_, i) =>
-            CachedNetworkImage(imageUrl: widget.photos[i], fit: BoxFit.cover),
+            CachedNetworkImage(
+          imageUrl: widget.photos[i],
+          fit: BoxFit.cover,
+          memCacheWidth: 900,
+          placeholder: (_, __) => const ColoredBox(color: Color(0xFFE5E7EB)),
+          errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFFE5E7EB)),
+        ),
       ),
       Positioned(
         top: 10,

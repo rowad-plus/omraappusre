@@ -1,6 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../../widgets/trip_video_player.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -289,13 +288,12 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                     _section(
                       icon: FontAwesomeIcons.video,
                       title: tr('trip.detail.section_videos'),
-                      child: Column(children: [
-                        for (final v in _detail!.videos)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: TripVideoPlayer(url: v),
-                          ),
-                      ]),
+                      // 2026-11-30: square tiles side by side (3 per row);
+                      // tap opens the video full screen.
+                      child: TripMediaGrid(
+                          images: const [],
+                          videos: _detail!.videos,
+                          poster: (_detail?.images ?? const []).isNotEmpty ? _detail!.images!.first : null),
                     ),
                   if ((_detail?.hotels ?? const []).isNotEmpty)
                     _section(
@@ -419,8 +417,12 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
 
   /// 2026-11-27: like the website — every photo shown WHOLE (contain) over a
   /// blurred copy of itself, swipeable, tap = full screen with zoom.
+  /// 2026-11-30: decoded at screen size (the sharp copy) or tiny (the blurred
+  /// backdrop) instead of full resolution twice per photo — phones ran out of
+  /// image memory and later slides stayed grey.
   Widget _headerPhoto(String url, {required bool contain}) => CachedNetworkImage(
         imageUrl: url,
+        memCacheWidth: contain ? 1080 : 96,
         fit: contain ? BoxFit.contain : BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
