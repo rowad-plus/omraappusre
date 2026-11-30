@@ -39,12 +39,24 @@ class _MutedLoopVideo extends StatefulWidget {
 class _MutedLoopVideoState extends State<_MutedLoopVideo> {
   VideoPlayerController? _c;
   bool _ready = false;
+  /// A video that failed once is not retried on every scroll.
+  bool _failed = false;
   final _key = UniqueKey();
+
+  @override
+  void didUpdateWidget(covariant _MutedLoopVideo old) {
+    super.didUpdateWidget(old);
+    // The list reused this card for another trip: drop the old player.
+    if (old.url != widget.url) {
+      _failed = false;
+      _stop();
+    }
+  }
 
   /// Starts only while the card is on screen, and only one card video in
   /// the whole app at a time (see [VideoSlot]).
   void _start() {
-    if (_c != null) return;
+    if (_c != null || _failed) return;
     VideoSlot.claim(this, _stop);
     final c = VideoPlayerController.networkUrl(Uri.parse(widget.url),
         videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
@@ -57,7 +69,10 @@ class _MutedLoopVideoState extends State<_MutedLoopVideo> {
       c.play();
       setState(() => _ready = true);
     }).catchError((_) {
-      if (_c == c) _stop();
+      if (_c == c) {
+        _failed = true;
+        _stop();
+      }
     });
   }
 

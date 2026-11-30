@@ -236,7 +236,9 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
         if (_travelDate != null) 'travel_date': _isoDate(_travelDate!),
         if (_departureCityCtrl.text.trim().isNotEmpty)
           'departure_city': _departureCityCtrl.text.trim(),
-        if (CountryState.selectedCityId.value != null)
+        // The typed departure city wins; the saved city is only a fallback.
+        if (_departureCityCtrl.text.trim().isEmpty &&
+            CountryState.selectedCityId.value != null)
           'city_id': '${CountryState.selectedCityId.value}',
         if (_makkaStars != 'لا يهم') 'hotel_stars_makkah': _makkaStars,
       };
