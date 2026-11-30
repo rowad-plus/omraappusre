@@ -315,10 +315,9 @@ class _UmrahScreenState extends State<UmrahScreen> {
                               ),
                             ]),
                             const SizedBox(height: 12),
-                            _goldCardGrid(allTrips.take(3).toList()),
-                            const DesignUmrahStrip(),
-                            if (allTrips.length > 3)
-                              _goldCardGrid(allTrips.skip(3).toList()),
+                            // 2026-11-30: one list; the design-your-umrah
+                            // banner moved to the end of the page.
+                            _goldCardGrid(allTrips),
                           ]),
                     ),
                     if (_providers.isNotEmpty)
@@ -336,6 +335,9 @@ class _UmrahScreenState extends State<UmrahScreen> {
                                 builder: (_) => CompanyProfileScreen(
                                     companyId: p.id!, fallbackName: p.name)));
                           }),
+                    // «صمّم عمرتك» banner at the very end of the home page.
+                    const DesignUmrahBanner(),
+                    const SizedBox(height: 12),
                   ],
                 );
               },
