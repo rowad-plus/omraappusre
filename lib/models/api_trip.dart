@@ -397,3 +397,11 @@ class TripHotel {
         url: j['url'] as String?,
       );
 }
+
+
+/// A ready package suggested for a «صمّم عمرتك» design, with why it matches.
+class DesignMatch {
+  final ApiTrip trip;
+  final List<String> reasons;
+  const DesignMatch(this.trip, this.reasons);
+}

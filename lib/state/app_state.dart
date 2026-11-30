@@ -1027,6 +1027,35 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// 2026-11-30 «صمّم عمرتك»: ready packages close to the design (same
+  /// travel mode, same/nearby city, ±2 days, ±7 days around the date).
+  /// Empty list on any failure — the request is then sent as before.
+  Future<List<DesignMatch>> fetchDesignMatches(Map<String, String> criteria) async {
+    try {
+      final res = await api.get('/design-umrah/matches', criteria) as Map<String, dynamic>;
+      return [
+        for (final t in (res['trips'] as List<dynamic>? ?? const []))
+          if (t is Map<String, dynamic>)
+            DesignMatch(
+              ApiTrip.fromJson(t),
+              ((t['match'] as Map<String, dynamic>?)?['reasons'] as List<dynamic>? ?? const [])
+                  .map((e) => '$e')
+                  .toList(),
+            ),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The customer took a suggested package instead of sending the request.
+  Future<void> recordDesignPick(int tripId, Map<String, String> criteria) async {
+    try {
+      await api.post('/design-umrah/matches/picked',
+          {'trip_id': tripId, 'source': 'app', 'criteria': criteria});
+    } catch (_) {}
+  }
+
   /// Deletes the account on the server ("حذف الحساب" — store requirement),
   /// then clears the local session. Returns null on success, else a message.
   Future<String?> deleteAccount() async {

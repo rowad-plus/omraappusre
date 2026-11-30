@@ -1,4 +1,5 @@
 import 'my_design_requests_screen.dart';
+import 'design_matches_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
@@ -68,6 +69,8 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
   String? _roomType;
   final _notesCtrl = TextEditingController();
   bool _submitting = false;
+  /// Close ready packages are offered once, before the first send.
+  bool _matchesChecked = false;
 
   Map<String, List<DesignOption>>? _options;
   bool _optionsFailed = false;
@@ -219,6 +222,35 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
         setState(() => _step = s);
         showAppToast(context, err);
         return;
+      }
+    }
+    // 2026-11-30: first offer ready packages close to this design; the
+    // customer can book one or still send the custom request.
+    if (!_matchesChecked) {
+      _matchesChecked = true;
+      final crit = <String, String>{
+        'start_city': _startPoint ?? '',
+        'days_in_makkah': '$_makkaDays',
+        'days_in_madinah': '${_makkahOnly ? 0 : _madinaDays}',
+        'flight_type': _travelMode == 'باص' ? 'باص' : (_flightType ?? _travelMode ?? ''),
+        if (_travelDate != null) 'travel_date': _isoDate(_travelDate!),
+        if (_departureCityCtrl.text.trim().isNotEmpty)
+          'departure_city': _departureCityCtrl.text.trim(),
+        if (CountryState.selectedCityId.value != null)
+          'city_id': '${CountryState.selectedCityId.value}',
+        if (_makkaStars != 'لا يهم') 'hotel_stars_makkah': _makkaStars,
+      };
+      setState(() => _submitting = true);
+      final matches = await appState.fetchDesignMatches(crit);
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      if (matches.isNotEmpty) {
+        final send = await Navigator.of(context).push<bool>(MaterialPageRoute(
+            builder: (_) => DesignMatchesScreen(
+                  matches: matches,
+                  onPicked: (id) => appState.recordDesignPick(id, crit),
+                )));
+        if (!mounted || send != true) return;
       }
     }
     setState(() => _submitting = true);
