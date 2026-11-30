@@ -53,50 +53,77 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
     if (picked != null) setState(() => _date = picked);
   }
 
+  /// Small gold-tinted circle behind a field icon.
+  Widget _iconBadge(FaIconData icon) => Container(
+        width: 28,
+        height: 28,
+        decoration: const BoxDecoration(
+            color: AppColors.brandSoft, shape: BoxShape.circle),
+        alignment: Alignment.center,
+        child: FaIcon(icon, size: 12, color: AppColors.brand),
+      );
+
   @override
   Widget build(BuildContext context) {
     final dateLabel = _date == null
         ? tr('search.pick_date')
         : intl.DateFormat('d MMM yyyy', LocaleState.locale.value.languageCode)
             .format(_date!);
+    // 2026-11-30: same one-row layout as before, luxury styling — gold
+    // band, white pill with a gold edge and soft shadow, gold gradient button.
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFFFFF), AppColors.brandSoft],
+        ),
+        border: Border(bottom: BorderSide(color: AppColors.brandLine)),
+      ),
       child: Row(
         children: [
           Expanded(
             child: Container(
+              height: 50,
               decoration: BoxDecoration(
-                color: AppColors.bg,
-                border: Border.all(color: AppColors.border, width: 1.5),
-                borderRadius: BorderRadius.circular(10),
+                color: Colors.white,
+                border: Border.all(color: AppColors.brandLine, width: 1.5),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                      color: const Color(0xFF785A1E).withValues(alpha: 0.10),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5)),
+                ],
               ),
               child: Row(
                 children: [
                   Expanded(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
+                      padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 10, 0),
                       decoration: const BoxDecoration(
                         border: BorderDirectional(
-                            end: BorderSide(color: AppColors.border)),
+                            end: BorderSide(color: AppColors.brandLine)),
                       ),
                       child: Row(
                         children: [
-                          FaIcon(widget.destIcon,
-                              size: 12, color: widget.accent),
-                          const SizedBox(width: 6),
+                          _iconBadge(widget.destIcon),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: DropdownButtonHideUnderline(
                               child: DropdownButton<String?>(
                                 value: _type,
                                 isDense: true,
                                 isExpanded: true,
-                                icon: const FaIcon(FontAwesomeIcons.chevronDown,
-                                    size: 10, color: AppColors.muted),
+                                icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                                    size: 20, color: AppColors.brand),
                                 style: const TextStyle(
-                                    fontSize: 12, color: AppColors.text),
-                                borderRadius: BorderRadius.circular(10),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.text),
+                                dropdownColor: Colors.white,
+                                borderRadius: BorderRadius.circular(14),
                                 items: [
                                   for (final t in [null, ...kUmrahSearchTypes])
                                     DropdownMenuItem<String?>(
@@ -125,18 +152,19 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
                   ),
                   GestureDetector(
                     onTap: _pickDate,
+                    behavior: HitTestBehavior.opaque,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const FaIcon(FontAwesomeIcons.solidCalendar,
-                              size: 11, color: AppColors.blue),
-                          const SizedBox(width: 5),
+                          _iconBadge(FontAwesomeIcons.solidCalendar),
+                          const SizedBox(width: 7),
                           Text(dateLabel,
-                              style: const TextStyle(
-                                  fontSize: 11, color: AppColors.muted)),
+                              style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: _date == null ? FontWeight.w600 : FontWeight.w800,
+                                  color: _date == null ? AppColors.muted : AppColors.text)),
                         ],
                       ),
                     ),
@@ -145,17 +173,29 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
               ),
             ),
           ),
-          const SizedBox(width: 7),
+          const SizedBox(width: 9),
           GestureDetector(
             onTap: widget.onGo == null ? null : () => widget.onGo!(_date, _type),
             child: Container(
-              width: 38,
-              height: 38,
+              width: 50,
+              height: 50,
               decoration: BoxDecoration(
-                  color: widget.accent, borderRadius: BorderRadius.circular(9)),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.brandLight, AppColors.brand, AppColors.brandDark],
+                ),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                      color: AppColors.brand.withValues(alpha: 0.40),
+                      blurRadius: 12,
+                      offset: const Offset(0, 5)),
+                ],
+              ),
               alignment: Alignment.center,
               child: const FaIcon(FontAwesomeIcons.magnifyingGlass,
-                  size: 14, color: Colors.white),
+                  size: 17, color: Colors.white),
             ),
           ),
         ],
