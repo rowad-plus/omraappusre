@@ -38,11 +38,13 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
   // Same steps and fields as the website's "صمّم عمرتك" form; the last
   // step is the review. Hotel preferences, transport and room types
   // come from Admin → خيارات صمّم عمرتك (shared with the website).
-  static const _totalSteps = 7;
+  // 2026-11-30: 4 input steps + review (prefs/transport/room removed,
+  // notes merged into contact), same as the website.
+  static const _totalSteps = 5;
   int _step = 0;
 
   // Values are the ones the website stores on a request.
-  String? _startPoint; // مكة أولاً | المدينة أولاً | مكة فقط
+  String? _startPoint = 'مكة أولاً'; // مكة أولاً | المدينة أولاً (Madinah 0 days = مكة فقط)
   int _adults = 1;
   int _children = 0;
   int _infants = 0;
@@ -57,7 +59,7 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
   final _transport = <String>{};
   String? _departureCountry;
   final _departureCityCtrl = TextEditingController();
-  String? _travelMode; // طيران | باص (required; flight type + class only for طيران)
+  String? _travelMode = 'باص'; // طيران | باص (required; flight type + class only for طيران)
   String? _flightType;
   String? _flightClass;
   DateTime? _travelDate;
@@ -73,9 +75,12 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
   bool _matchesChecked = false;
 
   Map<String, List<DesignOption>>? _options;
-  bool _optionsFailed = false;
 
-  bool get _makkahOnly => _startPoint == 'مكة فقط';
+  /// Madinah may be 0 days: then it's a Makkah-only trip.
+  bool get _makkahOnly => _madinaDays == 0;
+  /// Stored start_city: «مكة فقط» when there are no Madinah days.
+  String get _startCityValue =>
+      _makkahOnly && _startPoint == 'مكة أولاً' ? 'مكة فقط' : (_startPoint ?? '');
 
   // Longest first so "+966…" isn't split as "+96…".
   static const _dialCodes = [
@@ -92,16 +97,15 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
   void initState() {
     super.initState();
     _prefillFromAccount();
+    _prefillDeparture();
     _loadOptions();
   }
 
   Future<void> _loadOptions() async {
-    setState(() => _optionsFailed = false);
     final opts = await context.read<AppState>().fetchDesignOptions();
     if (!mounted) return;
     setState(() {
       _options = opts;
-      _optionsFailed = opts == null;
     });
   }
 
@@ -158,6 +162,20 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
     _makkaDaysCtrl.text = '$clamped';
   }
 
+  /// Departure country + city from the app's location (detected country and
+  /// the saved city); only when empty, and the customer can change them.
+  void _prefillDeparture() {
+    final c = CountryState.selected.value;
+    if (_departureCountry == null && c != null &&
+        CountryCatalog.all.any((x) => x.code == c.code)) {
+      _departureCountry = tr(c.nameKey);
+    }
+    final city = CountryState.selectedCityName.value;
+    if (_departureCityCtrl.text.trim().isEmpty && city != null && city.isNotEmpty) {
+      _departureCityCtrl.text = city;
+    }
+  }
+
   void _setMadinaDays(int v) {
     final clamped = v.clamp(0, 14);
     setState(() => _madinaDays = clamped);
@@ -170,9 +188,6 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
       return tr('design.error.missing_start');
     }
     if (step == 1 && _makkaDays < 1) return tr('design.error.missing_days_makkah');
-    if (step == 1 && !_makkahOnly && _madinaDays < 1) {
-      return tr('design.error.missing_days_madinah');
-    }
     if (step == 2 && _travelMode == null) return tr('design.error.missing_travel_mode');
     if (step == 2 && _travelMode == 'طيران' && _flightType == null) {
       return tr('design.error.missing_flight_type');
@@ -229,7 +244,7 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
     if (!_matchesChecked) {
       _matchesChecked = true;
       final crit = <String, String>{
-        'start_city': _startPoint ?? '',
+        'start_city': _startCityValue,
         'days_in_makkah': '$_makkaDays',
         'days_in_madinah': '${_makkahOnly ? 0 : _madinaDays}',
         'flight_type': _travelMode == 'باص' ? 'باص' : (_flightType ?? _travelMode ?? ''),
@@ -257,7 +272,7 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
     }
     setState(() => _submitting = true);
     final error = await appState.submitDesignRequest(
-      startCity: _startPoint!,
+      startCity: _startCityValue,
       daysInMakkah: _makkaDays,
       daysInMadinah: _makkahOnly ? 0 : _madinaDays,
       hotelStarsMakkah: _makkaStars == 'لا يهم' ? null : _makkaStars,
@@ -432,48 +447,11 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
         1 => _stepStay(),
         2 => _stepFlight(),
         3 => _stepContact(),
-        4 => _stepRoom(),
-        5 => _stepNotes(),
         _ => _stepReview(),
       };
 
   // ── option groups from the admin ──────────────────────────────────────
   List<DesignOption> _group(String g) => _options?[g] ?? const [];
-
-  Widget _optionsState() {
-    if (_optionsFailed) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Row(children: [
-          Expanded(
-              child: Text(tr('design.error.options_failed'),
-                  style: const TextStyle(fontSize: 12.5, color: _kMuted))),
-          TextButton(onPressed: _loadOptions, child: Text(tr('design.retry'))),
-        ]),
-      );
-    }
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 12),
-      child: Center(
-          child: SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2))),
-    );
-  }
-
-  Widget _multiPills(String group, Set<String> selected) {
-    final opts = _group(group);
-    if (opts.isEmpty) return _optionsState();
-    return Wrap(spacing: 8, runSpacing: 8, children: [
-      for (final o in opts)
-        _Pill('${o.icon ?? ''} ${o.label}'.trim(),
-            selected: selected.contains(o.value),
-            onTap: () => setState(() => selected.contains(o.value)
-                ? selected.remove(o.value)
-                : selected.add(o.value))),
-    ]);
-  }
 
   // ── steps ─────────────────────────────────────────────────────────────
   Widget _stepBasics() {
@@ -482,23 +460,18 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
           title: tr('design.step1.title'),
           subtitle: tr('design.step1.subtitle')),
       _Label(tr('design.field.start_point')),
-      for (final p in const [
-        ('مكة أولاً', 'design.option.makkah_first', FontAwesomeIcons.kaaba),
-        (
-          'المدينة أولاً',
-          'design.option.madinah_first',
-          FontAwesomeIcons.mosque
-        ),
-        ('مكة فقط', 'design.option.makkah_only', FontAwesomeIcons.solidMoon),
-      ])
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: _SelectCard(
+      _Grid2(children: [
+        for (final p in const [
+          ('مكة أولاً', 'design.option.makkah_first', FontAwesomeIcons.kaaba),
+          ('المدينة أولاً', 'design.option.madinah_first', FontAwesomeIcons.mosque),
+        ])
+          _SelectCard(
               icon: p.$3,
               label: tr(p.$2),
               selected: _startPoint == p.$1,
               onTap: () => setState(() => _startPoint = p.$1)),
-        ),
+      ]),
+      const SizedBox(height: 8),
       const SizedBox(height: 4),
       _Label(tr('design.field.travelers_count')),
       _RowInput(
@@ -542,19 +515,17 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
             onChangedText: (t) => _setMakkaDays(int.tryParse(t) ?? _makkaDays),
           ),
         ),
-        if (!_makkahOnly) ...[
-          const SizedBox(width: 8),
-          Expanded(
-            child: _DayCounterBox(
-              label: tr('design.city.madinah'),
-              controller: _madinaDaysCtrl,
-              onDecrement: () => _setMadinaDays(_madinaDays - 1),
-              onIncrement: () => _setMadinaDays(_madinaDays + 1),
-              onChangedText: (t) =>
-                  _setMadinaDays(int.tryParse(t) ?? _madinaDays),
-            ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _DayCounterBox(
+            label: tr('design.city.madinah'),
+            controller: _madinaDaysCtrl,
+            onDecrement: () => _setMadinaDays(_madinaDays - 1),
+            onIncrement: () => _setMadinaDays(_madinaDays + 1),
+            onChangedText: (t) =>
+                _setMadinaDays(int.tryParse(t) ?? _madinaDays),
           ),
-        ],
+        ),
       ]),
       const SizedBox(height: 16),
       _Label(tr('design.field.hotel_rating_makkah')),
@@ -568,12 +539,6 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
             value: _madinaStars,
             onChanged: (v) => setState(() => _madinaStars = v!)),
       ],
-      const SizedBox(height: 16),
-      _Label(tr('design.field.preferences')),
-      _multiPills('hotel_pref', _hotelPrefs),
-      const SizedBox(height: 16),
-      _Label(tr('design.field.transport_services')),
-      _multiPills('transport', _transport),
     ]);
   }
 
@@ -712,31 +677,10 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
             style: const TextStyle(fontSize: 11, color: _kMuted)),
       ),
       _TextInput(controller: _emailCtrl, hint: tr('design.hint.email')),
-    ]);
-  }
-
-  Widget _stepRoom() {
-    final rooms = _group('room_type');
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _StepHeader(title: tr('design.stepx.room'), subtitle: ''),
-      if (rooms.isEmpty)
-        _optionsState()
-      else
-        _Grid2(children: [
-          for (final r in rooms)
-            _SelectCard(
-                label: '${r.icon ?? ''} ${r.label}'.trim(),
-                selected: _roomType == r.value,
-                onTap: () => setState(() => _roomType = r.value)),
-        ]),
-    ]);
-  }
-
-  Widget _stepNotes() {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _StepHeader(title: tr('design.stepx.notes'), subtitle: ''),
+      const SizedBox(height: 8),
+      _Label(tr('design.stepx.notes')),
       _TextInput(
-          controller: _notesCtrl, hint: tr('design.hint.notes'), maxLines: 6),
+          controller: _notesCtrl, hint: tr('design.hint.notes'), maxLines: 5),
     ]);
   }
 
@@ -812,8 +756,6 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
         ),
       if (_travelDate != null)
         (tr('design.field.travel_date'), _isoDate(_travelDate!)),
-      if (_roomType != null)
-        (tr('design.field.room_type'), labels('room_type', {_roomType!})),
       (tr('design.hint.full_name'), _nameCtrl.text.trim()),
       (
         tr('design.hint.phone_number'),
