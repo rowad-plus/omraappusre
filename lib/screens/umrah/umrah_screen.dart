@@ -289,7 +289,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                     // the tier). The design-your-umrah strip sits after
                     // the 3rd card.
                     Padding(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -300,7 +300,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                        fontSize: 15,
+                                        fontSize: 19,
                                         fontWeight: FontWeight.w800,
                                         color: AppColors.text)),
                               ),
@@ -309,9 +309,9 @@ class _UmrahScreenState extends State<UmrahScreen> {
                                 onTap: () => NavState.openSearch(),
                                 child: Text(tr('common.viewAll'),
                                     style: const TextStyle(
-                                        fontSize: 11.5,
+                                        fontSize: 13.5,
                                         fontWeight: FontWeight.w700,
-                                        color: AppColors.brand)),
+                                        color: AppColors.brandDark)),
                               ),
                             ]),
                             const SizedBox(height: 12),

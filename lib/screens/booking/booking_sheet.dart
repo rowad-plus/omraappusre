@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../l10n/translations.dart';
+import '../../utils/ramadan_season.dart';
 import '../../models/api_trip.dart';
 import '../../models/trip.dart';
 import '../../state/app_state.dart';
@@ -543,7 +544,13 @@ class _BookingSheetState extends State<BookingSheet> {
                     _sectionCard(
                       icon: FontAwesomeIcons.calendarDays,
                       title: tr('booking.dateRoom.departureDateLabel'),
-                      child: _dateSection(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _dateSection(),
+                          if (_showRamadanNotice) _ramadanNotice(),
+                        ],
+                      ),
                     ),
                     if (_payAtBusAvailable) ...[
                       const SizedBox(height: 14),
@@ -721,6 +728,45 @@ class _BookingSheetState extends State<BookingSheet> {
               height: 1.5)),
     ]);
   }
+
+  /// 2026-12-01: Saudi trips whose chosen date falls between 25 Sha'ban
+  /// and the end of Ramadan show a price-rise notice (10–70 SAR/person).
+  bool get _showRamadanNotice {
+    final iso = _selectedDate?.departureDate ??
+        (_dates.length == 1 ? _dates.first.departureDate : null);
+    final d = iso == null ? null : DateTime.tryParse(iso);
+    if (d == null || !RamadanSeason.contains(d)) return false;
+    final cur = widget.trip.price.toUpperCase();
+    // «ريال» alone = Saudi riyal (shortCurrency); other riyals keep a country word.
+    return cur.contains('SAR') || cur.contains('سعود') || cur.contains('SAUDI') ||
+        cur.trim().endsWith('ريال');
+  }
+
+  Widget _ramadanNotice() => Container(
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF7E6),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFF0C674)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: FaIcon(FontAwesomeIcons.moon,
+                size: 15, color: Color(0xFFB45309)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(tr('booking.dateRoom.ramadanNotice'),
+                style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.6,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF7C4A03))),
+          ),
+        ]),
+      );
 
   Widget _dateSection() {
     if (_datesLoading) {

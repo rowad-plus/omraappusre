@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/currency_label.dart';
 import 'post.dart';
 
 Color _colorFromHex(String hex) {
@@ -133,7 +134,7 @@ class ApiNearbyTrip {
         title: j['title'] as String? ?? '',
         type: j['type'] as String? ?? 'economy',
         price: (j['price'] as num?)?.toDouble() ?? 0,
-        currency: j['currency'] as String? ?? '',
+        currency: shortCurrency(j['currency'] as String? ?? ''),
         hotelStars: j['hotel_stars'] as int? ?? 0,
         thumbnail: j['thumbnail'] as String?,
       );

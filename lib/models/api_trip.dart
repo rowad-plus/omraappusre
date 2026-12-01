@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/currency_label.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import '../core/theme/trip_tier_style.dart';
 import 'trip.dart';
@@ -167,7 +168,7 @@ class ApiTrip {
       title: j['title'] as String? ?? '',
       type: j['type'] as String? ?? 'economy',
       price: (j['price'] as num?)?.toDouble() ?? 0,
-      currency: j['currency'] as String? ?? '',
+      currency: shortCurrency(j['currency'] as String? ?? ''),
       durationDays: j['duration_days'] as int? ?? 0,
       hotelStars: j['hotel_stars'] as int? ?? 0,
       hasGuide: j['has_guide'] as bool? ?? false,
@@ -280,7 +281,7 @@ class ApiTrip {
             colors: [Color(0xFF8E6A28), Color(0xFFB8892F)]),
         networkImage: thumbnail ??
             (images != null && images!.isNotEmpty ? images!.first : null),
-        hotel: hotelName ?? companyName,
+        hotel: hotelName == null ? companyName : firstHotel(hotelName!),
         stars: _starGlyphs,
         type: _typeKey,
         days: '$durationDays',

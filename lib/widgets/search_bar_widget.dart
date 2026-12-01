@@ -72,24 +72,18 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
     // 2026-11-30: same one-row layout as before, luxury styling — gold
     // band, white pill with a gold edge and soft shadow, gold gradient button.
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFFFFFFF), AppColors.brandSoft],
-        ),
-        border: Border(bottom: BorderSide(color: AppColors.brandLine)),
-      ),
+      // 2026-12-01 redesign: the bar floats on the ivory page background.
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+      color: AppColors.bg,
       child: Row(
         children: [
           Expanded(
             child: Container(
-              height: 50,
+              height: 54,
               decoration: BoxDecoration(
                 color: Colors.white,
-                border: Border.all(color: AppColors.brandLine, width: 1.5),
-                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE7D7B1)),
+                borderRadius: BorderRadius.circular(18),
                 boxShadow: [
                   BoxShadow(
                       color: const Color(0xFF785A1E).withValues(alpha: 0.10),
@@ -177,15 +171,15 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
           GestureDetector(
             onTap: widget.onGo == null ? null : () => widget.onGo!(_date, _type),
             child: Container(
-              width: 50,
-              height: 50,
+              width: 54,
+              height: 54,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [AppColors.brandLight, AppColors.brand, AppColors.brandDark],
                 ),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 boxShadow: [
                   BoxShadow(
                       color: AppColors.brand.withValues(alpha: 0.40),

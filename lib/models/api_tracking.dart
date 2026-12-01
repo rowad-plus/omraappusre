@@ -1,3 +1,5 @@
+import '../utils/currency_label.dart';
+
 /// "تتبع الرحلة" payload from GET /bookings/{id}/tracking — the same
 /// stage list the website's track page renders (built server-side by
 /// `BookingTracking`), so the app and the site always agree on where a
@@ -115,7 +117,7 @@ class ApiTracking {
       paymentStatusLabel: payment['status'] != null ? payment['status_label'] as String? : null,
       total: (payment['total'] as num?)?.toDouble() ?? 0,
       paid: (payment['paid'] as num?)?.toDouble() ?? 0,
-      currency: payment['currency'] as String? ?? '',
+      currency: shortCurrency(payment['currency'] as String? ?? ''),
       personsCount: (j['persons_count'] as num?)?.toInt() ?? 1,
       updates: ((j['updates'] as List<dynamic>?) ?? const [])
           .map((u) => TrackingUpdate.fromJson(u as Map<String, dynamic>))

@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../utils/currency_label.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart' as intl;
@@ -258,7 +259,7 @@ class _UmrahResultsScreenState extends State<UmrahResultsScreen> {
       bg: const LinearGradient(colors: [Color(0xFF8E6A28), Color(0xFFB8892F)]),
       networkImage: t.thumbnail ??
           (t.images != null && t.images!.isNotEmpty ? t.images!.first : null),
-      hotel: t.hotelName ?? '',
+      hotel: t.hotelName == null ? '' : firstHotel(t.hotelName!),
       stars: stars,
       rating: t.hotelStars,
       type: switch (t.type) {

@@ -19,32 +19,37 @@ class FilterChipBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(bottom: BorderSide(color: AppColors.border))),
+    // 2026-12-01 redesign: chips sit on the page background; the selected
+    // one is a gold gradient pill with dark text.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
       child: HScrollAuto(
         itemCount: labels.length,
-        spacing: 7,
+        spacing: 8,
         itemBuilder: (context, i) {
           final on = i == selected;
           return GestureDetector(
             onTap: () => onSelect(i),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
               decoration: BoxDecoration(
-                color: on ? accent : Colors.white,
+                gradient: on
+                    ? const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFB78B32), Color(0xFFE6C66F)])
+                    : null,
+                color: on ? null : Colors.white,
                 border: Border.all(
-                    color: on ? accent : AppColors.border, width: 1.5),
+                    color: on ? AppColors.brand : const Color(0xFFE7D7B1)),
                 borderRadius: BorderRadius.circular(20),
               ),
               alignment: Alignment.center,
               child: Text(labels[i],
                   style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: on ? Colors.white : AppColors.muted)),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: on ? const Color(0xFF1A1408) : const Color(0xFF3A2E1A))),
             ),
           );
         },

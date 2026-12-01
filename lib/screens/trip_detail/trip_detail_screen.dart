@@ -273,17 +273,6 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                       ],
                     ),
                   ),
-                  if (_detail?.priceGoOnly != null || _detail?.priceReturnOnly != null)
-                    _section(
-                      icon: FontAwesomeIcons.bus,
-                      title: tr('trip.detail.one_way_title'),
-                      child: Column(children: [
-                        if (_detail!.priceGoOnly != null)
-                          _oneWayRow(tr('trip.detail.one_way_go'), _detail!.priceGoOnly!, _detail!.currency),
-                        if (_detail!.priceReturnOnly != null)
-                          _oneWayRow(tr('trip.detail.one_way_back'), _detail!.priceReturnOnly!, _detail!.currency),
-                      ]),
-                    ),
                   if ((_detail?.videos ?? const []).isNotEmpty ||
                       (_detail?.images ?? const []).length > 1)
                     _section(
@@ -381,6 +370,18 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                             for (final p in program) _progItem(p, t.isGreen)
                           ]),
                   ),
+                  // 2026-12-01: one-way prices are the last thing on the page.
+                  if (_detail?.priceGoOnly != null || _detail?.priceReturnOnly != null)
+                    _section(
+                      icon: FontAwesomeIcons.bus,
+                      title: tr('trip.detail.one_way_title'),
+                      child: Column(children: [
+                        if (_detail!.priceGoOnly != null)
+                          _oneWayRow(tr('trip.detail.one_way_go'), _detail!.priceGoOnly!, _detail!.currency),
+                        if (_detail!.priceReturnOnly != null)
+                          _oneWayRow(tr('trip.detail.one_way_back'), _detail!.priceReturnOnly!, _detail!.currency),
+                      ]),
+                    ),
                   const SizedBox(height: 8),
                 ],
               ),

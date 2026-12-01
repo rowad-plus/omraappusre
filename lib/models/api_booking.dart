@@ -1,4 +1,5 @@
 import 'order.dart';
+import '../utils/currency_label.dart';
 
 /// A booking as returned by the real Front API (`/bookings`, `/bookings/{id}`).
 /// [toOrder] adapts it into the display-only [Order] model the existing
@@ -76,7 +77,7 @@ class ApiBooking {
         thumbnail: j['thumbnail'] as String?,
         personsCount: j['persons_count'] as int? ?? 1,
         totalPrice: (j['total_price'] as num?)?.toDouble() ?? 0,
-        currency: j['currency'] as String? ?? '',
+        currency: shortCurrency(j['currency'] as String? ?? ''),
         createdAt: j['created_at'] as String?,
         nationalId: j['national_id'] as String?,
         notes: j['notes'] as String?,
@@ -257,7 +258,7 @@ class BookingQuote {
 
   factory BookingQuote.fromJson(Map<String, dynamic> j) => BookingQuote(
         totalPrice: (j['total_price'] as num?)?.toDouble() ?? 0,
-        currency: j['currency'] as String? ?? '',
+        currency: shortCurrency(j['currency'] as String? ?? ''),
         paymentOption: j['payment_option'] as String? ?? 'unconfirmed',
         commissionAmount: double.tryParse('${j['commission_amount']}'),
         privateRoomAvailable: j['private_room_available'] == true,

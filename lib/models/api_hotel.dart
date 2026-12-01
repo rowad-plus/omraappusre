@@ -1,4 +1,5 @@
 import 'api_trip.dart';
+import '../utils/currency_label.dart';
 
 /// 2026-11-30: GET /hotels/{id} — the hotel page shown natively in the app
 /// (it used to open the website page in a web view).
@@ -72,7 +73,7 @@ class ApiHotelPage {
       videos: _strs(h['videos']),
       photoCredit: _strs(h['photo_credit']),
       minPrice: (h['min_price'] as num?)?.toDouble(),
-      currency: h['currency'] as String?,
+      currency: (h['currency'] as String?) == null ? null : shortCurrency(h['currency'] as String),
       trips: [
         for (final t in (j['trips'] as List<dynamic>? ?? const []))
           if (t is Map<String, dynamic>) ApiTrip.fromJson(t),

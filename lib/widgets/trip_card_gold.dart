@@ -5,7 +5,6 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/trip_tier_style.dart';
 import '../l10n/translations.dart';
 import '../models/trip.dart';
-import 'vip_ribbon.dart';
 import 'card_media.dart';
 import 'room_badge.dart';
 
@@ -52,96 +51,90 @@ class TripCardGold extends StatelessWidget {
         : '${date.day}/${date.month}/${date.year}';
 
 
-    // Same all-gold set as the search results: economy gold, premium
-    // espresso + gold, VIP rich gold (icons, price, outline and button).
+    // 2026-12-01 redesign (user-approved mock «ألوان أ مع بطاقة ب»): white
+    // frame with the photo inset and rounded, tier crown on the photo, title
+    // + gold days pill, meta line, then a soft-gold price box beside a gold
+    // «احجز عمرتك» button.
     final style = TripTierStyle.goldOf(vip: trip.vip, premium: trip.premium);
     final accent = style.accent;
-    final buttonGradient = trip.vip
-        ? _goldGradient
-        : (style.gradient ??
-            const LinearGradient(colors: [AppColors.brand, AppColors.brandDark]));
-    final buttonText = trip.vip ? const Color(0xFF1A1408) : Colors.white;
+    final days = trip.oneWayLeg == null ? _dayNumber(tr(trip.days)) : '';
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: style.borderColor ?? AppColors.border),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0xFFEADBB8)),
           boxShadow: [
             BoxShadow(
-                color: const Color(0xFF785A1E).withValues(alpha: 0.07),
-                blurRadius: 16,
-                offset: const Offset(0, 6)),
+                color: const Color(0xFF785A1E).withValues(alpha: 0.10),
+                blurRadius: 24,
+                offset: const Offset(0, 10)),
           ],
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(children: [
-          Column(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: 210,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  CardMedia(
-                      video: trip.cardVideo,
-                      photos: trip.gallery,
-                      fallback: _image()),
-                  // No "مقترح" badge on home — only search / all-trips lists.
-                  PositionedDirectional(
-                    bottom: 12,
-                    start: 14,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xEE0B0B0A),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.brand),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(19),
+              child: SizedBox(
+                height: 208,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CardMedia(
+                        video: trip.cardVideo,
+                        photos: trip.gallery,
+                        fallback: _image()),
+                    if (trip.vip || trip.premium)
+                      PositionedDirectional(
+                        top: 12,
+                        start: 12,
+                        child: _tierBadge(),
                       ),
-                      child: Text(placeLabel,
-                          style: const TextStyle(
-                              color: Color(0xFFEFD47D),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700)),
-                    ),
-                  ),
-                  if (fromLabel.isNotEmpty)
+                    if (fromLabel.isNotEmpty)
+                      PositionedDirectional(
+                        bottom: 12,
+                        start: 12,
+                        child: _photoChip(
+                          color: const Color(0xF2FFFFFF),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const FaIcon(FontAwesomeIcons.bus,
+                                size: 11, color: Color(0xFF1A1408)),
+                            const SizedBox(width: 6),
+                            Text('${tr('trip.card.from')} $fromLabel',
+                                style: const TextStyle(
+                                    color: Color(0xFF1A1408),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800)),
+                          ]),
+                        ),
+                      ),
                     PositionedDirectional(
                       bottom: 12,
-                      end: 14,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xEEFFFFFF),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const FaIcon(FontAwesomeIcons.bus,
-                              size: 11, color: Color(0xFF1A1408)),
-                          const SizedBox(width: 6),
-                          Text('${tr('trip.card.from')} $fromLabel',
-                              style: const TextStyle(
-                                  color: Color(0xFF1A1408),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800)),
-                        ]),
+                      end: 12,
+                      child: _photoChip(
+                        color: const Color(0xE60B0B0A),
+                        border: AppColors.brand,
+                        child: Text(placeLabel,
+                            style: const TextStyle(
+                                color: Color(0xFFEFD47D),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700)),
                       ),
                     ),
-                ],
+                  ],
+                ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title at the start (right in Arabic), trip type at the end.
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(
                       child: Text(
@@ -152,32 +145,13 @@ class TripCardGold extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                               fontSize: 17,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                               color: AppColors.text,
-                              height: 1.35)),
+                              height: 1.4)),
                     ),
-                    // Tier is shown only by the corner ribbon (VipRibbon).
-                    // Days in a gold frame at the end of the title row (2026-11-24).
-                    if (trip.oneWayLeg == null &&
-                        _dayNumber(tr(trip.days)).isNotEmpty) ...[
+                    if (days.isNotEmpty) ...[
                       const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 9, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.brandSoft,
-                          border: Border.all(
-                              color: AppColors.brandLight, width: 1.5),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                            '${_dayNumber(tr(trip.days))} ${tr('trip.days.unit')}',
-                            style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.brandDark,
-                                height: 1.3)),
-                      ),
+                      _daysPill('$days ${tr('trip.days.unit')}'),
                     ],
                   ]),
                   const SizedBox(height: 6),
@@ -202,78 +176,163 @@ class TripCardGold extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  Container(height: 1, color: AppColors.border),
-                  const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
+                  Row(children: [
+                    Expanded(
+                      child: Container(
+                        height: 54,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.brandSoft,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.brandLine),
+                        ),
+                        // Amount + currency scale down to fit (currency can be
+                        // a long name like «ريال سعودي»); date on a 2nd line.
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Flexible(
-                              child: Text(amount,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(amount,
+                                      style: const TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w900,
+                                          color: AppColors.brandDark,
+                                          height: 1.2)),
+                                  if (currency.isNotEmpty) ...[
+                                    const SizedBox(width: 4),
+                                    Text(currency,
+                                        style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.brandDark)),
+                                  ],
+                                  if (trip.roomPersons != null) ...[
+                                    const SizedBox(width: 4),
+                                    Text('/ ${tr('trip.room.per_room')}',
+                                        style: const TextStyle(
+                                            fontSize: 11, color: AppColors.muted)),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            if (dateLabel != null)
+                              Text(dateLabel,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: 21,
-                                      fontWeight: FontWeight.w900,
-                                      color: accent)),
-                            ),
-                            if (currency.isNotEmpty) ...[
-                              const SizedBox(width: 4),
-                              Text(currency,
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: accent)),
-                            ],
-                            if (trip.roomPersons != null) ...[
-                              const SizedBox(width: 4),
-                              Text('/ ${tr('trip.room.per_room')}',
                                   style: const TextStyle(
-                                      fontSize: 11.5, color: AppColors.muted)),
-                            ],
+                                      fontSize: 11,
+                                      color: AppColors.muted,
+                                      height: 1.3)),
                           ],
                         ),
                       ),
-                      if (dateLabel != null)
-                        Text(dateLabel,
-                            style: const TextStyle(
-                                fontSize: 12, color: AppColors.muted)),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  GestureDetector(
-                    onTap: onBook,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        gradient: buttonGradient,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: accent),
-                      ),
-                      child: Text(tr('trip.card.book_umrah'),
-                          style: TextStyle(
-                              color: buttonText,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800)),
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    GestureDetector(
+                      onTap: onBook,
+                      child: Container(
+                        height: 54,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          gradient: _goldGradient,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.brand),
+                          boxShadow: [
+                            BoxShadow(
+                                color: AppColors.brand.withValues(alpha: 0.25),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4)),
+                          ],
+                        ),
+                        child: Text(tr('trip.card.book_umrah'),
+                            style: const TextStyle(
+                                color: Color(0xFF1A1408),
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                  ]),
                 ],
               ),
             ),
           ],
         ),
-          // VIP trips: gold "VIP ♛" sash across the top-right corner.
-          if (trip.vip) const Positioned(top: 0, right: 0, child: VipRibbon())
-          else if (trip.premium) const Positioned(top: 0, right: 0, child: VipRibbon.premium()),
-        ]),
       ),
     );
   }
+
+  /// VIP: gold crown pill. Premium: espresso pill with gold text.
+  Widget _tierBadge() {
+    final vip = trip.vip;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        gradient: vip ? _goldGradient : null,
+        color: vip ? null : AppColors.tierPremium,
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.22),
+              blurRadius: 8,
+              offset: const Offset(0, 3)),
+        ],
+      ),
+      child: Text(vip ? '♛ VIP' : tr('trip.filter.chip_golden'),
+          style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: vip ? const Color(0xFF1A1408) : const Color(0xFFE6C66F))),
+    );
+  }
+
+  Widget _photoChip(
+          {required Color color, Color? border, required Widget child}) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(9),
+          border: border == null ? null : Border.all(color: border),
+        ),
+        child: child,
+      );
+
+  /// Trip length as a filled gold pill with a clock (the outlined frame was
+  /// rejected in review, 2026-12-01).
+  Widget _daysPill(String text) => Container(
+        margin: const EdgeInsets.only(top: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          gradient: _goldGradient,
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: [
+            BoxShadow(
+                color: AppColors.brand.withValues(alpha: 0.25),
+                blurRadius: 8,
+                offset: const Offset(0, 3)),
+          ],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const FaIcon(FontAwesomeIcons.clock,
+              size: 11, color: Color(0xFF1A1408)),
+          const SizedBox(width: 5),
+          Text(text,
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1A1408),
+                  height: 1.3)),
+        ]),
+      );
 
   /// Leading digit run of a resolved days phrase ("٧ أيام" / "7 days").
   String _dayNumber(String resolved) =>
