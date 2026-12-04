@@ -3,6 +3,8 @@ import 'design_matches_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
+import '../../data/dial_codes.dart';
+import '../../widgets/dial_country_picker.dart';
 import '../../data/country_catalog.dart';
 import '../../l10n/translations.dart';
 import '../../models/design_option.dart';
@@ -83,15 +85,9 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
       _makkahOnly && _startPoint == 'مكة أولاً' ? 'مكة فقط' : (_startPoint ?? '');
 
   // Longest first so "+966…" isn't split as "+96…".
-  static const _dialCodes = [
-    '+966',
-    '+971',
-    '+965',
-    '+974',
-    '+962',
-    '+212',
-    '+20'
-  ];
+  // Longest first so "+966…" isn't split as "+96…"; every country (2026-12-04).
+  static final _dialCodes = (kDialCountries.map((c) => c.plusDial).toSet().toList()
+        ..sort((a, b) => b.length.compareTo(a.length)));
 
   @override
   void initState() {
@@ -111,21 +107,12 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
 
   /// Contact step comes pre-filled from the signed-in account (like the
   /// website's form); only empty fields are filled, so edits are kept.
-  static const _dialByCountry = {
-    'SA': '+966',
-    'EG': '+20',
-    'AE': '+971',
-    'KW': '+965',
-    'QA': '+974',
-    'JO': '+962',
-    'MA': '+212',
-  };
 
   void _prefillFromAccount() {
     final app = context.read<AppState>();
     if (!app.isLoggedIn) {
       _countryCode =
-          _dialByCountry[CountryState.selected.value?.code] ?? _countryCode;
+          dialByIso(CountryState.selected.value?.code)?.plusDial ?? _countryCode;
       return;
     }
     if (_nameCtrl.text.trim().isEmpty) _nameCtrl.text = app.userName;
@@ -1115,8 +1102,6 @@ class _PhoneField extends StatelessWidget {
       required this.onCountryChanged,
       required this.controller});
 
-  static const _codes = ['+20', '+966', '+971', '+965', '+974', '+962', '+212'];
-
   // Example mobile number for the chosen dial code (without the trunk 0).
   static const _hintByCode = {
     '+20': '1X XXXX XXXX',
@@ -1139,18 +1124,25 @@ class _PhoneField extends StatelessWidget {
           decoration: BoxDecoration(
               border: Border.all(color: _kBorder, width: 0.5),
               borderRadius: BorderRadius.circular(10)),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: countryCode,
-              icon: const Icon(Icons.keyboard_arrow_down,
-                  color: _kMuted, size: 16),
-              style: const TextStyle(fontSize: 14, color: _kText),
-              items: [
-                for (final c in _codes)
-                  DropdownMenuItem(value: c, child: Text(c))
-              ],
-              onChanged: onCountryChanged,
-            ),
+          child: InkWell(
+            onTap: () async {
+              final cur = kDialCountries.firstWhere((c) => c.plusDial == countryCode,
+                  orElse: () => kDialCountries.first);
+              final picked = await showDialCountryPicker(context, cur.iso);
+              if (picked != null) onCountryChanged(picked.plusDial);
+            },
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(
+                  kDialCountries
+                      .firstWhere((c) => c.plusDial == countryCode, orElse: () => kDialCountries.first)
+                      .flag,
+                  style: const TextStyle(fontSize: 16)),
+              const SizedBox(width: 4),
+              Text(countryCode,
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(fontSize: 14, color: _kText)),
+              const Icon(Icons.keyboard_arrow_down, color: _kMuted, size: 16),
+            ]),
           ),
         ),
         const SizedBox(width: 8),

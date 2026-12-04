@@ -9,6 +9,8 @@ import '../../state/nav_state.dart';
 import '../../state/country_state.dart';
 import '../../utils/western_digits_formatter.dart';
 import '../../widgets/app_toast.dart';
+import '../../data/dial_codes.dart';
+import '../../widgets/dial_country_picker.dart';
 
 /// Mirrors `#loginSheet` — phone number entry then a 4-digit OTP step,
 /// backed by the real Front OTP API. An unrecognized phone number reveals a
@@ -26,7 +28,8 @@ class _LoginSheetState extends State<LoginSheet> {
   bool _sending = false;
   bool _verifying = false;
   String? _error;
-  String _countryCode = '🇪🇬 +20';
+  // 2026-12-04: any country (was 6 Arab countries only).
+  DialCountry _country = kDialCountries.first;
   final _phoneCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
   final _otpCtrls = List.generate(4, (_) => TextEditingController());
@@ -35,47 +38,30 @@ class _LoginSheetState extends State<LoginSheet> {
   int _seconds = 60;
   bool _canResend = false;
 
-  static const _codes = [
-    '🇪🇬 +20',
-    '🇸🇦 +966',
-    '🇦🇪 +971',
-    '🇰🇼 +965',
-    '🇶🇦 +974',
-    '🇯🇴 +962'
-  ];
-
-  // Maps the ISO country code from CountryState's IP-based detection to one
-  // of the fixed dial-code entries above. Countries outside this short list
-  // keep the Egypt default rather than guessing.
-  static const _dialByCountryCode = {
-    'EG': '🇪🇬 +20',
-    'SA': '🇸🇦 +966',
-    'AE': '🇦🇪 +971',
-    'KW': '🇰🇼 +965',
-    'QA': '🇶🇦 +974',
-    'JO': '🇯🇴 +962',
+  // Example mobile number (without the trunk 0) for the main countries.
+  static const _phoneHintByIso = {
+    'EG': '1X XXXX XXXX',
+    'SA': '5X XXX XXXX',
+    'AE': '5X XXX XXXX',
+    'KW': 'XXXX XXXX',
+    'QA': 'XXXX XXXX',
+    'JO': '7X XXX XXXX',
   };
 
-  // Example mobile number (without the trunk 0) shown as the field's hint,
-  // matching the chosen dial code.
-  static const _phoneHintByDial = {
-    '🇪🇬 +20': '1X XXXX XXXX',
-    '🇸🇦 +966': '5X XXX XXXX',
-    '🇦🇪 +971': '5X XXX XXXX',
-    '🇰🇼 +965': 'XXXX XXXX',
-    '🇶🇦 +974': 'XXXX XXXX',
-    '🇯🇴 +962': '7X XXX XXXX',
-  };
+  Future<void> _pickCountry() async {
+    final picked = await showDialCountryPicker(context, _country.iso);
+    if (picked != null && mounted) setState(() => _country = picked);
+  }
 
   @override
   void initState() {
     super.initState();
-    final detected = _dialByCountryCode[CountryState.selected.value?.code];
-    if (detected != null) _countryCode = detected;
+    final detected = dialByIso(CountryState.selected.value?.code);
+    if (detected != null) _country = detected;
   }
 
   String get _fullPhone {
-    final dial = _countryCode.split(' ').last;
+    final dial = _country.plusDial;
     final local = _phoneCtrl.text.trim();
     if (local.startsWith('+')) return local;
     // A leading trunk 0 (e.g. "0569148737", the domestic-dialing form) must
@@ -308,17 +294,16 @@ class _LoginSheetState extends State<LoginSheet> {
             decoration: BoxDecoration(
                 border: Border.all(color: AppColors.border, width: 1.5),
                 borderRadius: BorderRadius.circular(9)),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: _countryCode,
-                items: [
-                  for (final c in _codes)
-                    DropdownMenuItem(
-                        value: c,
-                        child: Text(c, style: const TextStyle(fontSize: 12.5)))
-                ],
-                onChanged: (v) => setState(() => _countryCode = v!),
-              ),
+            child: InkWell(
+              onTap: _pickCountry,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(_country.flag, style: const TextStyle(fontSize: 18)),
+                const SizedBox(width: 4),
+                Text(_country.plusDial,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                const Icon(Icons.arrow_drop_down, size: 20),
+              ]),
             ),
           ),
           const SizedBox(width: 8),
@@ -330,7 +315,7 @@ class _LoginSheetState extends State<LoginSheet> {
               textAlign: TextAlign.left,
               textDirection: TextDirection.ltr,
               decoration: InputDecoration(
-                hintText: _phoneHintByDial[_countryCode] ?? tr('auth.login.phoneHint'),
+                hintText: _phoneHintByIso[_country.iso] ?? tr('auth.login.phoneHint'),
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 border: OutlineInputBorder(
