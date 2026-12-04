@@ -778,6 +778,7 @@ class AppState extends ChangeNotifier {
     String? contactPhone,
     bool privateRoom = false,
     int extraRooms = 0,
+    int? rooms,
     bool payAtBus = false,
     bool viaWhatsapp = false,
     String? leg,
@@ -788,12 +789,13 @@ class AppState extends ChangeNotifier {
         if (payAtBus) 'pay_method': 'on_bus',
         if (viaWhatsapp) 'via_whatsapp': true,
         if (extraRooms > 0) 'extra_rooms': extraRooms,
+        if (privateRoom && rooms != null) 'rooms': rooms,
         'trip_id': tripId,
         'persons_count': personsCount,
         'country_code': countryCode,
         // Private room (2+ persons) → the trip's family price; otherwise the
         // server charges the per-person price × persons.
-        'private_room': privateRoom && personsCount > 1,
+        'private_room': privateRoom, // rooms-20261204: 1 person too (server checks private_room_price)
         // 2026-11-12: travelers are entered after payment (tracking screen).
         if (travelers.isNotEmpty)
           'travelers': travelers.map((t) => t.toJson()).toList(),
@@ -888,6 +890,7 @@ class AppState extends ChangeNotifier {
     required int personsCount,
     required String countryCode,
     bool privateRoom = false,
+    int? rooms,
     String? leg,
   }) async {
     try {
@@ -895,7 +898,9 @@ class AppState extends ChangeNotifier {
         if (leg != null) 'leg': leg,
         'persons_count': personsCount,
         'country_code': countryCode,
-        if (privateRoom && personsCount > 1) 'private_room': 1,
+        // rooms-20261204: one person may book a private room too (private_room_price).
+        if (privateRoom) 'private_room': 1,
+        if (privateRoom && rooms != null) 'rooms': rooms,
       }) as Map<String, dynamic>;
       return BookingQuote.fromJson(res);
     } catch (_) {

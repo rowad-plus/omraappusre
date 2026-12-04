@@ -97,8 +97,16 @@ class _BookingSheetState extends State<BookingSheet> {
   int _extraRooms = 0;
   int get _maxExtraRooms => _personsCount > 1 ? _personsCount - 1 : 0;
   /// Extra rooms only for 3+ persons who chose a private room (hidden otherwise).
-  bool get _extraRoomsOffered =>
-      _personsCount > 2 && _privateRoomApplies && _extraRoomPrice != null;
+  // rooms-20261204: replaced by the room count below (server ignores extra rooms when `rooms` is sent).
+  bool get _extraRoomsOffered => false;
+
+  /// rooms-20261204: number of private rooms; null = server default (fewest rooms).
+  int? _rooms;
+  int _minRooms = 1;
+  int? _quotedRooms;
+  String? _roomsText;
+  bool get _roomsOffered => _privateRoomApplies && _personsCount > 1;
+  int get _roomsShown => _rooms ?? _quotedRooms ?? _minRooms;
   int get _effExtraRooms => _extraRoomsOffered ? _extraRooms : 0;
   double get _extraRoomsCost =>
       (_extraRoomPrice ?? 0) > 0 ? _effExtraRooms * _extraRoomPrice! : 0;
@@ -111,6 +119,7 @@ class _BookingSheetState extends State<BookingSheet> {
   double _busDeposit = 0;
   bool _waBooking = true;
   bool _payAtBus = false;
+  bool _showNotes = false;
 
   /// Site WhatsApp number (the server sends it back with the booking).
   static const _waNumber = '966552920858';
@@ -127,6 +136,7 @@ class _BookingSheetState extends State<BookingSheet> {
     if (!_privateRoomOffered) _privateRoom = false;
     if (_extraRooms > _maxExtraRooms) _extraRooms = _maxExtraRooms;
     if (!_extraRoomsOffered) _extraRooms = 0;
+    _rooms = null; // persons changed -> back to the fewest rooms
     // Called from inside a setState callback — defer the quote refresh
     // (which calls setState itself) until after this frame's update.
     Future.microtask(_refreshPrivateRoomQuote);
@@ -150,12 +160,17 @@ class _BookingSheetState extends State<BookingSheet> {
           personsCount: _personsCount,
           countryCode: CountryState.selected.value?.code ?? 'SA',
           privateRoom: true,
+          rooms: _personsCount > 1 ? _rooms : null,
           leg: widget.trip.oneWayLeg,
         );
     if (!mounted || seq != _quoteSeq) return;
     setState(() {
       _quoteLoading = false;
       _privateRoomTotal = quote?.totalPrice;
+      _minRooms = quote?.minRooms ?? 1;
+      _quotedRooms = quote?.rooms;
+      _roomsText = quote?.roomsText;
+      if (_rooms != null && quote?.rooms != null) _rooms = quote!.rooms;
     });
   }
 
@@ -309,6 +324,7 @@ class _BookingSheetState extends State<BookingSheet> {
           notes: _notesCtrl.text.trim(),
           privateRoom: _privateRoomApplies,
           extraRooms: _effExtraRooms,
+          rooms: _roomsOffered ? _roomsShown : null,
           payAtBus: _payAtBusAvailable && _payAtBus,
           viaWhatsapp: viaWhatsapp,
           leg: widget.trip.oneWayLeg,
@@ -385,7 +401,11 @@ class _BookingSheetState extends State<BookingSheet> {
       '${isAr ? 'تاريخ الانطلاق: ' : 'Departure: '}$dateText',
     ];
     var p = '${isAr ? 'عدد الأفراد: ' : 'Persons: '}$_personsCount';
-    if (_privateRoomApplies) p += isAr ? ' (غرفة خاصة)' : ' (private room)';
+    if (_privateRoomApplies) {
+      p += _roomsOffered && _roomsText != null
+          ? ' ($_roomsText)'
+          : (isAr ? ' (غرفة خاصة)' : ' (private room)');
+    }
     if (_effExtraRooms > 0) {
       p += isAr
           ? ' + $_extraRooms غرفة إضافية'
@@ -496,6 +516,8 @@ class _BookingSheetState extends State<BookingSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    _tripMiniCard(),
+                    const SizedBox(height: 14),
                     _sectionCard(
                       icon: FontAwesomeIcons.solidUser,
                       title: tr('booking.personal.title'),
@@ -531,6 +553,16 @@ class _BookingSheetState extends State<BookingSheet> {
                                     _onPersonsChanged();
                                   })),
                         if (_privateRoomOffered) _privateRoomRow(),
+                        if (_roomsOffered)
+                          _counterRow(
+                              tr('booking.rooms.label'),
+                              _roomsText ?? '',
+                              _roomsShown,
+                              (v) => setState(() {
+                                    _rooms = v.clamp(_minRooms, _personsCount);
+                                    Future.microtask(_refreshPrivateRoomQuote);
+                                  }),
+                              min: _minRooms),
                         if (_extraRoomsOffered)
                           _counterRow(
                               tr('booking.travelers.extraRoomsLabel'),
@@ -552,7 +584,32 @@ class _BookingSheetState extends State<BookingSheet> {
                         ],
                       ),
                     ),
-                    if (_payAtBusAvailable) ...[
+                    // 2026-12-04 redesign: notes collapsed behind a link.
+                    if (_showNotes) ...[
+                      const SizedBox(height: 14),
+                      _sectionCard(
+                        icon: FontAwesomeIcons.noteSticky,
+                        title: tr('booking.contact.notesLabel'),
+                        child: _textField(
+                            _notesCtrl, tr('booking.contact.notesHint'),
+                            maxLines: 3),
+                      ),
+                    ] else
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          onPressed: () => setState(() => _showNotes = true),
+                          child: Text(
+                              '+ ${LocaleState.locale.value.languageCode == 'ar' ? 'أضف ملاحظة (اختياري)' : 'Add a note (optional)'}',
+                              style: const TextStyle(
+                                  color: AppColors.brand,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    // 2026-12-04: pay method card also holds «احجز عبر واتساب»
+                    // (under «ادفع عند الباص»), no longer beside the confirm button.
+                    if (_payAtBusAvailable || _waBooking) ...[
                       const SizedBox(height: 14),
                       _sectionCard(
                         icon: FontAwesomeIcons.wallet,
@@ -560,14 +617,6 @@ class _BookingSheetState extends State<BookingSheet> {
                         child: _payMethodSection(),
                       ),
                     ],
-                    const SizedBox(height: 14),
-                    _sectionCard(
-                      icon: FontAwesomeIcons.noteSticky,
-                      title: tr('booking.contact.notesLabel'),
-                      child: _textField(
-                          _notesCtrl, tr('booking.contact.notesHint'),
-                          maxLines: 3),
-                    ),
                     if (_error != null) ...[
                       const SizedBox(height: 14),
                       Container(
@@ -613,13 +662,40 @@ class _BookingSheetState extends State<BookingSheet> {
           border: Border(top: BorderSide(color: AppColors.border))),
       child: SafeArea(
         top: false,
+        // 2026-12-04 redesign: total (same live calc as the summary card —
+        // persons, private room, extra rooms) on the start side, then the button.
         child: Row(children: [
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                  LocaleState.locale.value.languageCode == 'ar'
+                      ? 'الإجمالي · $_personsCount فرد'
+                      : 'Total · $_personsCount',
+                  style: const TextStyle(
+                      fontSize: 11.5, color: AppColors.muted)),
+              const SizedBox(height: 2),
+              if (_privateRoomApplies && _quoteLoading)
+                const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: AppColors.blue))
+              else
+                Text(_totalText(),
+                    style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.text)),
+            ],
+          ),
+          const SizedBox(width: 14),
           Expanded(
             child: ElevatedButton(
               onPressed: _submitting ? null : () => _submit(),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.blue,
-                // Same height as the WhatsApp button beside it.
                 minimumSize: const Size.fromHeight(54),
                 padding: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
@@ -631,43 +707,11 @@ class _BookingSheetState extends State<BookingSheet> {
                       height: 18,
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: Colors.white))
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const FaIcon(FontAwesomeIcons.check,
-                            size: 14, color: Colors.white),
-                        const SizedBox(width: 8),
-                        Text(tr('booking.step.confirm'),
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800)),
-                      ],
-                    ),
-            ),
-          ),
-          if (_waBooking) const SizedBox(width: 10),
-          // "احجز عبر واتساب": small button beside confirm — saves the booking
-          // (no online payment) and opens WhatsApp with its details.
-          if (_waBooking) Tooltip(
-            message: tr('booking.whatsapp.button'),
-            child: SizedBox(
-              width: 54,
-              height: 54,
-              child: ElevatedButton(
-                onPressed:
-                    _submitting ? null : () => _submit(viaWhatsapp: true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.whatsapp,
-                  disabledBackgroundColor:
-                      AppColors.whatsapp.withValues(alpha: 0.5),
-                  padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                child: const FaIcon(FontAwesomeIcons.whatsapp,
-                    size: 26, color: Colors.white),
-              ),
+                  : Text(_ctaLabel(),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800)),
             ),
           ),
         ]),
@@ -1004,14 +1048,120 @@ class _BookingSheetState extends State<BookingSheet> {
       );
     }
 
-    return Column(children: [
-      option(false, FontAwesomeIcons.creditCard, tr('booking.payMethod.now'),
-          tr('booking.payMethod.nowHint')),
-      option(true, FontAwesomeIcons.bus, tr('booking.payMethod.onBus'),
-          _busDeposit > 0
-              ? tr('booking.payMethod.onBusDepositHint').replaceAll(':p', NumberFormat('#.##', 'en').format(_busDeposit))
-              : tr('booking.payMethod.onBusHint')),
+    final isAr = LocaleState.locale.value.languageCode == 'ar';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_payAtBusAvailable) ...[
+        option(false, FontAwesomeIcons.creditCard, tr('booking.payMethod.now'),
+            tr('booking.payMethod.nowHint')),
+        option(true, FontAwesomeIcons.bus, tr('booking.payMethod.onBus'),
+            _busDeposit > 0
+                ? tr('booking.payMethod.onBusDepositHint').replaceAll(':p', NumberFormat('#.##', 'en').format(_busDeposit))
+                : tr('booking.payMethod.onBusHint')),
+      ] else
+        option(false, FontAwesomeIcons.creditCard, tr('booking.payMethod.now'),
+            tr('booking.payMethod.nowHint')),
+      // «احجز عبر واتساب» — saves the booking (no online payment) and opens
+      // WhatsApp with its details. Sits under «ادفع عند الباص».
+      if (_waBooking) ...[
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            const Expanded(child: Divider(color: AppColors.border)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(isAr ? 'أو' : 'or',
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+            ),
+            const Expanded(child: Divider(color: AppColors.border)),
+          ]),
+        ),
+        OutlinedButton.icon(
+          onPressed: _submitting ? null : () => _submit(viaWhatsapp: true),
+          icon: const FaIcon(FontAwesomeIcons.whatsapp,
+              size: 20, color: Color(0xFF136B3A)),
+          label: Text(tr('booking.whatsapp.button'),
+              style: const TextStyle(
+                  color: Color(0xFF136B3A),
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800)),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(50),
+            backgroundColor: const Color(0xFFF0FAF3),
+            side: const BorderSide(color: Color(0xFF1B8A4C), width: 1.5),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+            isAr
+                ? 'نرسل تفاصيل حجزك للشركة على واتساب وتكمل معهم مباشرة'
+                : 'We send your booking details on WhatsApp and you complete it with them',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
+      ],
     ]);
+  }
+
+  /// 2026-12-04 redesign: compact trip card at the top (photo, title,
+  /// days, price per person).
+  Widget _tripMiniCard() {
+    final t = widget.trip;
+    final img = t.networkImage;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: AppColors.border),
+          borderRadius: BorderRadius.circular(14)),
+      child: Row(children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            width: 64,
+            height: 64,
+            child: img != null && img.isNotEmpty
+                ? Image.network(img,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) =>
+                        Container(color: AppColors.blueLight))
+                : Container(
+                    color: AppColors.blueLight,
+                    alignment: Alignment.center,
+                    child: const FaIcon(FontAwesomeIcons.bus,
+                        size: 22, color: AppColors.blue)),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.text)),
+                const SizedBox(height: 4),
+                Text(
+                    '${tr(t.days)} ${tr('trip.days.unit')} · ${t.price} ${LocaleState.locale.value.languageCode == 'ar' ? 'للفرد' : '/ person'}',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.muted)),
+              ]),
+        ),
+      ]),
+    );
+  }
+
+  /// Confirm button text follows the chosen method.
+  String _ctaLabel() {
+    final isAr = LocaleState.locale.value.languageCode == 'ar';
+    if (_payAtBusAvailable && _payAtBus) {
+      return isAr ? 'احجز مقعدك' : 'Book your seat';
+    }
+    return isAr ? 'احجز وادفع الآن' : 'Book & pay now';
   }
 
   /// Shared room (default): per-person price × persons — computed locally,
@@ -1028,7 +1178,7 @@ class _BookingSheetState extends State<BookingSheet> {
         (usePrivate ? _privateRoomTotal! : unitPrice * _personsCount) +
             _extraRoomsCost;
     var label = usePrivate
-        ? '${tr('booking.summary.privateRoomPrice')} ($_personsCount)'
+        ? '${tr('booking.summary.privateRoomPrice')} ($_personsCount${_roomsOffered && _roomsShown > 1 ? ' · ${_roomsText ?? _roomsShown}' : ''})'
         : '${tr('booking.summary.price')} (×$_personsCount)';
     if (_extraRoomsCost > 0) {
       label += ' + ${tr('booking.summary.extraRooms')} ×$_extraRooms';
@@ -1117,16 +1267,30 @@ class _BookingSheetState extends State<BookingSheet> {
                         fontSize: 10.5, color: AppColors.muted)),
             ]),
           ),
-          _stepperBtn('−', () => onChanged(value > min ? value - 1 : value)),
-          SizedBox(
-              width: 30,
-              child: Text('$value',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.text))),
-          _stepperBtn('+', () => onChanged(value + 1)),
+          // 2026-12-04: same as the site — framed box 162×66, padding 8, buttons 40×40.
+          Container(
+            width: 162,
+            height: 66,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _stepperBtn('−', () => onChanged(value > min ? value - 1 : value)),
+                Expanded(
+                    child: Text('$value',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.text))),
+                _stepperBtn('+', () => onChanged(value + 1)),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -1136,11 +1300,11 @@ class _BookingSheetState extends State<BookingSheet> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 32,
-        height: 32,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.blue, width: 2)),
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(8)),
         alignment: Alignment.center,
         child: Text(label,
             style: const TextStyle(

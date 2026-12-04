@@ -246,8 +246,17 @@ class BookingQuote {
   final bool privateRoomAvailable;
   /// Amount the customer must pay now to confirm (full total, deposit, or 0).
   final double? amountDueNow;
+  /// rooms-20261204: private rooms priced (server-clamped), allowed range and «غرفتان خاصتان (2 + 2)».
+  final int? rooms;
+  final int minRooms;
+  final int maxRooms;
+  final String? roomsText;
 
   const BookingQuote({
+    this.rooms,
+    this.minRooms = 1,
+    this.maxRooms = 1,
+    this.roomsText,
     required this.totalPrice,
     required this.currency,
     required this.paymentOption,
@@ -263,5 +272,9 @@ class BookingQuote {
         commissionAmount: double.tryParse('${j['commission_amount']}'),
         privateRoomAvailable: j['private_room_available'] == true,
         amountDueNow: double.tryParse('${j['amount_due_now']}'),
+        rooms: (j['rooms'] as num?)?.toInt(),
+        minRooms: (j['min_rooms'] as num?)?.toInt() ?? 1,
+        maxRooms: (j['max_rooms'] as num?)?.toInt() ?? 1,
+        roomsText: j['rooms_text'] as String?,
       );
 }
