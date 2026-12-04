@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../widgets/office_check_dialog.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../l10n/translations.dart';
@@ -124,9 +125,15 @@ class _TripTrackingScreenState extends State<TripTrackingScreen>
     _load();
   }
 
+  // office-commission-20261204: «هل تم الحجز مع المكتب؟» waiting for this booking.
+  Map<String, dynamic>? _officeCheck;
+
   Future<void> _load() async {
-    final data = await context.read<AppState>().fetchTracking(widget.bookingId);
+    final state = context.read<AppState>();
+    final data = await state.fetchTracking(widget.bookingId);
+    final checks = await state.fetchOfficeChecks();
     if (!mounted) return;
+    _officeCheck = checks.where((e) => e['booking_id'] == widget.bookingId).firstOrNull;
     setState(() {
       // Keep what's on screen if a refresh fails.
       if (data != null) {
@@ -195,6 +202,7 @@ class _TripTrackingScreenState extends State<TripTrackingScreen>
                         _successBanner(d),
                       _hero(d),
                       const SizedBox(height: 14),
+                      if (_officeCheck != null) _officeCheckCard(_officeCheck!),
                       _peopleCard(d),
                       _stagesCard(d),
                       _updatesCard(d),
@@ -208,6 +216,43 @@ class _TripTrackingScreenState extends State<TripTrackingScreen>
                 ),
     );
   }
+
+  Widget _officeCheckCard(Map<String, dynamic> it) => Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFBEB),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFFCD34D)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.handshake_outlined, color: Color(0xFFB45309)),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Text(tr('office_check.card_title'),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800))),
+          ]),
+          const SizedBox(height: 6),
+          Text('${it['question'] ?? tr('office_check.title')}',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.5)),
+          const SizedBox(height: 4),
+          Text(tr('office_check.hint'),
+              style: const TextStyle(fontSize: 12, color: AppColors.muted, height: 1.5)),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.brand, foregroundColor: Colors.white),
+                onPressed: () async {
+                  if (await showOfficeCheckDialog(context, it)) _load();
+                },
+                child: Text(tr('office_check.title')),
+              ),
+            ),
+          ]),
+        ]),
+      );
 
   Widget _error() => Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [

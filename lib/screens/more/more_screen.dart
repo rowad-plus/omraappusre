@@ -23,6 +23,7 @@ import 'contact_screen.dart';
 import 'terms_screen.dart';
 import 'privacy_screen.dart';
 import 'about_screen.dart';
+import '../photos/photos_screen.dart';
 
 /// Mirrors `#pg-more` — the "المزيد" menu page.
 class MoreScreen extends StatefulWidget {
@@ -134,6 +135,10 @@ class _MoreScreenState extends State<MoreScreen> with LiveReload<MoreScreen> {
             ),
           ),
           _MenuSection(items: [
+            // 2026-12-04: «لقطات» moved here from the bottom bar («نقل فقط» took its place).
+            _MenuItem(FontAwesomeIcons.solidImages, const Color(0xFFFBF5E8),
+                const Color(0xFFB8892F), tr('nav.photos'),
+                onTap: () => _push(context, const PhotosScreen(pushed: true))),
             _MenuItem(FontAwesomeIcons.kaaba, const Color(0xFFFBF5E8),
                 const Color(0xFFB8892F), tr('more_menu.companies'),
                 onTap: () => _push(context, const CompaniesDirectoryScreen())),

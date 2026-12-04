@@ -44,6 +44,13 @@ class UmrahResult {
   final Map<int, double> roomOptions;
   final int? roomPersons;
 
+  /// Ticket card (2026-12-04): first bus departure / return time, pay-at-bus, guide, one-way leg.
+  final String? depTime;
+  final String? retTime;
+  final bool payAtBus;
+  final bool hasGuide;
+  final String? oneWayLeg;
+
   const UmrahResult({
     this.apiId,
     required this.id,
@@ -73,6 +80,11 @@ class UmrahResult {
     this.busType,
     this.roomOptions = const {},
     this.roomPersons,
+    this.depTime,
+    this.retTime,
+    this.payAtBus = false,
+    this.hasGuide = false,
+    this.oneWayLeg,
   });
 
   /// The same trip as a «غرفة خاصة لـ n» card at the whole-room price.
@@ -105,6 +117,11 @@ class UmrahResult {
         busType: busType,
         roomOptions: roomOptions,
         roomPersons: persons,
+        depTime: depTime,
+        retTime: retTime,
+        payAtBus: payAtBus,
+        hasGuide: hasGuide,
+        oneWayLeg: oneWayLeg,
       );
 
   Trip toTrip({required String date}) => Trip(

@@ -702,6 +702,27 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// office-commission-20261204: bookings waiting for «هل تم الحجز مع المكتب؟».
+  Future<List<Map<String, dynamic>>> fetchOfficeChecks() async {
+    if (!isLoggedIn) return const [];
+    try {
+      final res = await api.get('/office-checks') as Map<String, dynamic>;
+      return ((res['items'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Returns the server's message (or null on failure).
+  Future<String?> answerOfficeCheck(int bookingId, bool yes) async {
+    try {
+      final res = await api.post('/office-checks/$bookingId', {'answer': yes ? 'yes' : 'no'}) as Map<String, dynamic>;
+      return res['message'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<ApiBooking?> fetchBookingDetail(int id) async {
     try {
       final res = await api.get('/bookings/$id') as Map<String, dynamic>;

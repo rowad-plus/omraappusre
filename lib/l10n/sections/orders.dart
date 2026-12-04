@@ -2,6 +2,13 @@
 const Map<String, Map<String, String>> ordersTranslations = {
   'ar': {
     'orders.title': 'حجوزاتي',
+    // office-commission-20261204
+    'office_check.title': 'هل تم الحجز مع المكتب؟',
+    'office_check.yes': 'نعم، تم الحجز',
+    'office_check.no': 'لا، لم يتم',
+    'office_check.later': 'لاحقاً',
+    'office_check.hint': 'حجزك لم يُدفع عبر التطبيق. إذا اتفقت مع المكتب وتم الحجز، أخبرنا لنؤكده لك.',
+    'office_check.card_title': 'أكّد حجزك مع المكتب',
     'my_trips.title': 'رحلاتي',
     'orders.tab_current': 'الحالية',
     'orders.tab_completed': 'مكتملة',
@@ -83,6 +90,12 @@ const Map<String, Map<String, String>> ordersTranslations = {
     'orders.action.view_details': 'عرض التفاصيل',
   },
   'en': {
+    'office_check.title': 'Did you book with the office?',
+    'office_check.yes': 'Yes, booked',
+    'office_check.no': 'No',
+    'office_check.later': 'Later',
+    'office_check.hint': 'This booking was not paid in the app. If you agreed with the office and booked, tell us so we confirm it.',
+    'office_check.card_title': 'Confirm your booking with the office',
     'orders.title': 'My Bookings',
     'my_trips.title': 'My Trips',
     'orders.tab_current': 'Current',

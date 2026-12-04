@@ -24,7 +24,7 @@ class AppBottomNavBar extends StatelessWidget {
         BottomNavItemData(
             icon: FontAwesomeIcons.solidCalendarCheck, label: tr('orders.title')),
         BottomNavItemData(
-            icon: FontAwesomeIcons.solidImages, label: tr('nav.photos')),
+            icon: FontAwesomeIcons.bus, label: tr('nav.transport')),
         BottomNavItemData(
             icon: FontAwesomeIcons.ellipsis, label: tr('nav.more')),
       ];

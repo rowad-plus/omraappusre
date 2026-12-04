@@ -92,6 +92,10 @@ class ApiTrip {
   /// Admin enabled "الدفع عند الباص" for this trip's company.
   final bool payAtBus;
 
+  /// Bus departure / return-from-Makkah times («13:00»), from the schedule API (2026-12-04 ticket card).
+  final List<String> departureTimes;
+  final List<String> returnTimes;
+
   /// Seriousness deposit % paid online for «الدفع عند الباص» (0 = none).
   final double payAtBusDeposit;
 
@@ -152,6 +156,8 @@ class ApiTrip {
     this.extraRoomPrice,
     this.privateRoomPrice,
     this.payAtBus = false,
+    this.departureTimes = const [],
+    this.returnTimes = const [],
     this.payAtBusDeposit = 0,
     this.whatsappBooking = true,
     this.gallery = const [],
@@ -223,6 +229,8 @@ class ApiTrip {
       extraRoomPrice: (j['extra_room_price'] as num?)?.toDouble(),
       privateRoomPrice: (j['private_room_price'] as num?)?.toDouble(),
       payAtBus: j['pay_at_bus'] == true || j['pay_at_bus'] == 1,
+      departureTimes: (j['departure_times'] as List<dynamic>? ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList(),
+      returnTimes: (j['return_times'] as List<dynamic>? ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList(),
       payAtBusDeposit: (j['pay_at_bus_deposit'] as num?)?.toDouble() ?? 0,
       whatsappBooking: j['whatsapp_booking'] != false && j['whatsapp_booking'] != 0,
       gallery: (j['gallery'] as List<dynamic>? ?? []).map((e) => '$e').toList(),

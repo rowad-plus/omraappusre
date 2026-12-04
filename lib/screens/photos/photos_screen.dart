@@ -16,13 +16,16 @@ import '../auth/login_sheet.dart';
 import '../company/company_profile_screen.dart';
 import '../trip_detail/trip_detail_screen.dart';
 import '../../state/nav_state.dart';
+import '../../widgets/sub_page_header.dart';
 import 'comments_sheet.dart';
 import 'post_modal.dart';
 import 'tiktok_viewer.dart';
 
 /// Mirrors `#pg-photos` — the لقطات (Snapshots) social feed page.
 class PhotosScreen extends StatefulWidget {
-  const PhotosScreen({super.key});
+  /// True when opened from «المزيد» (2026-12-04): back header instead of the tab header.
+  final bool pushed;
+  const PhotosScreen({super.key, this.pushed = false});
 
   @override
   State<PhotosScreen> createState() => _PhotosScreenState();
@@ -174,10 +177,12 @@ class _PhotosScreenState extends State<PhotosScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppHeader(
-        onSearchTap: NavState.openSearch,
-        onSignInTap: () => openLoginSheet(context),
-      ),
+      appBar: widget.pushed
+          ? SubPageHeader(title: tr('nav.photos'))
+          : AppHeader(
+              onSearchTap: NavState.openSearch,
+              onSignInTap: () => openLoginSheet(context),
+            ),
       body: Column(children: [
         Expanded(
           child: ListView.builder(

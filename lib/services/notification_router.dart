@@ -9,6 +9,7 @@ import '../screens/design/my_design_requests_screen.dart';
 import '../screens/more/notifications_screen.dart';
 import '../screens/more/order_detail_sheet.dart';
 import '../state/app_state.dart';
+import '../widgets/office_check_dialog.dart';
 
 /// Lets push notifications open screens from outside the widget tree.
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -23,6 +24,11 @@ Future<void> openNotificationTarget(Map<String, dynamic> data) async {
   if (nav == null || ctx == null) return;
 
   final bookingId = _asInt(data['booking_id']);
+  // office-commission-20261204: «هل تم الحجز مع المكتب؟» opens the question itself.
+  if (bookingId != null && ('${data['type'] ?? ''}' == 'booking.office_check' || data['action'] == 'office_check')) {
+    if (await openOfficeCheckFor(ctx, bookingId)) return;
+    if (!ctx.mounted) return;
+  }
   if (bookingId != null) {
     final booking = await ctx.read<AppState>().fetchBookingDetail(bookingId);
     final sheetCtx = navigatorKey.currentContext;

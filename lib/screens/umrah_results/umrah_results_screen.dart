@@ -5,8 +5,6 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/trip_tier_style.dart';
-import '../../core/constants/app_dims.dart';
 import '../../l10n/translations.dart';
 import '../../models/api_trip.dart';
 import '../../models/schedule_result.dart';
@@ -23,7 +21,6 @@ import '../../widgets/room_badge.dart';
 import '../../widgets/trip_card_parts.dart';
 import '../trip_detail/trip_detail_screen.dart';
 import '../booking/booking_sheet.dart';
-import '../../widgets/vip_ribbon.dart';
 
 enum _SortMode {
   nearest,
@@ -289,6 +286,11 @@ class _UmrahResultsScreenState extends State<UmrahResultsScreen> {
       stops: t.routeStops,
       countryCode: countryCode,
       roomOptions: t.roomOptions,
+      depTime: t.departureTimes.isNotEmpty ? t.departureTimes.first : null,
+      retTime: t.returnTimes.isNotEmpty ? t.returnTimes.first : null,
+      payAtBus: t.payAtBus,
+      hasGuide: t.hasGuide,
+      oneWayLeg: t.oneWayLeg,
     );
   }
 
@@ -954,6 +956,9 @@ class _PinnedDateStrip extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_PinnedDateStrip old) => true;
 }
 
+/// 2026-12-04: airline-style ticket, same design as the website's search results
+/// (/umrah/schedule): photo + title + gold days pill, company + tier, departure
+/// time → bus → Makkah stop → Madinah, tags, perforation, return time, price + «احجز».
 class _ResultCard extends StatelessWidget {
   final UmrahResult result;
   final VoidCallback onTap;
@@ -964,302 +969,343 @@ class _ResultCard extends StatelessWidget {
   const _ResultCard(
       {required this.result, required this.onTap, required this.onBook, this.suggested = false});
 
+  static const _gold = LinearGradient(colors: [Color(0xFFB78B32), Color(0xFFE6C66F)]);
+  static const _ink = Color(0xFF1A1408);
+  static const _goldText = Color(0xFF8E6A28);
+  static const _line = Color(0xFFE7D7B1);
+  static const _muted = Color(0xFF6B7280);
+
+  bool get _ar => LocaleState.locale.value.languageCode == 'ar';
+
+  String _daysLabel(String d) {
+    final n = int.tryParse(d) ?? 0;
+    if (!_ar) return n == 1 ? '1 day' : '$n days';
+    if (n == 1) return 'يوم';
+    if (n == 2) return 'يومان';
+    if (n >= 3 && n <= 10) return '$n أيام';
+    return '$n يوماً';
+  }
+
+  /// «13:00» → «1:00 م» / «1:00 PM».
+  String _time(String hm) {
+    final p = hm.split(':');
+    final h = int.tryParse(p.first) ?? 0;
+    final m = p.length > 1 ? p[1].padLeft(2, '0').substring(0, 2) : '00';
+    final h12 = h % 12 == 0 ? 12 : h % 12;
+    final pm = h >= 12;
+    return _ar ? '$h12:$m ${pm ? 'م' : 'ص'}' : '$h12:$m ${pm ? 'PM' : 'AM'}';
+  }
+
+  String _short(String city) =>
+      tr(city).replaceAll('المكرمة', '').replaceAll('المنورة', '').trim();
+
   @override
   Widget build(BuildContext context) {
     final t = result;
-    // Same per-tier treatment as the home screen's TripCardUC.
-    // Results page: every card gold; tier only changes the gold's depth.
-    final tier = TripTierStyle.goldOf(vip: t.vip, premium: t.premium);
-    final accent = tier.accent;
     final stops = t.stops.length >= 2
         ? t.stops
-        : const [TripStop('city.cairo'), TripStop('city.makkah')];
+        : const [TripStop('city.riyadh'), TripStop('city.makkah')];
+    final from = tr(stops.first.city);
+    final middle = stops.sublist(1, stops.length - 1);
+    final to = tr(stops.last.city);
+    final hasMadinah = stops.any((s) => s.city == 'city.madinah' || s.city.contains('المدينة'));
+    final title = t.roomPersons == null ? tr(t.name) : '${tr(t.name)} ${RoomBadge.label(t.roomPersons!)}';
+    final titleSize = title.length > 30 ? 13.5 : title.length > 17 ? 14.5 : 16.0;
+    final oneWay = t.oneWayLeg == 'go'
+        ? (_ar ? 'ذهاب فقط' : 'One way – to Makkah')
+        : t.oneWayLeg == 'return'
+            ? (_ar ? 'عودة فقط' : 'One way – return')
+            : null;
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration:
-            AppDims.card(color: tier.cardColor, borderColor: tier.borderColor),
-        // The border is also painted on top of the content: the footer's
-        // own background otherwise covers the bottom stroke and its
-        // rounded corners (the clip alone can't fix that).
-        foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppDims.radius),
-          border: Border.all(color: tier.borderColor ?? AppColors.border),
+        margin: const EdgeInsets.only(bottom: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: t.vip ? const Color(0xFFD9B45F) : const Color(0xFFEADBB8)),
+          boxShadow: [
+            if (t.vip) const BoxShadow(color: Color(0xFFFBF5E8), spreadRadius: 3),
+            BoxShadow(
+                color: const Color(0xFF785A1E).withValues(alpha: 0.08),
+                blurRadius: 26,
+                offset: const Offset(0, 10)),
+          ],
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(children: [
-          Column(children: [
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child:
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(
-                  width: 70,
-                  height: 70,
-                  child: Stack(children: [
-                    Container(
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(
-                          gradient: t.bg,
-                          borderRadius: BorderRadius.circular(11)),
-                      alignment: Alignment.center,
-                      child: t.networkImage != null
-                          ? CachedNetworkImage(
-                              imageUrl: t.networkImage!,
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                              height: double.infinity,
-                              fadeInDuration: const Duration(milliseconds: 150),
-                              placeholder: (_, __) => const Center(
-                                  child: SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white))),
-                              errorWidget: (_, __, ___) => Text(t.emoji,
-                                  style: const TextStyle(fontSize: 28)))
-                          : Text(t.emoji, style: const TextStyle(fontSize: 28)),
-                    ),
-                    // Tier badge lives above the title only (was duplicated here).
-                  ]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(13, 12, 13, 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // ── photo + title + days pill / company + tier
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    width: 62,
+                    height: 62,
+                    child: t.networkImage != null
+                        ? CachedNetworkImage(
+                            imageUrl: t.networkImage!,
+                            fit: BoxFit.cover,
+                            fadeInDuration: const Duration(milliseconds: 150),
+                            placeholder: (_, __) => Container(color: const Color(0xFFF7F3EA)),
+                            errorWidget: (_, __, ___) => _thumbFallback())
+                        : _thumbFallback(),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (suggested) ...[
-                          const SuggestedBadge(),
-                          const SizedBox(height: 4),
-                        ],
-                        // Tier shown only by the corner ribbon.
-                        Text(t.roomPersons == null ? tr(t.name) : '${tr(t.name)} ${RoomBadge.label(t.roomPersons!)}',
-                            style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.text)),
-                        const SizedBox(height: 4),
-                        Wrap(
-                            spacing: 5,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              // Hotel only — the company is in the footer.
-                              if (t.hotel.isNotEmpty) ...[
-                                FaIcon(FontAwesomeIcons.hotel,
-                                    size: 10, color: accent),
-                                Text(tr(t.hotel),
-                                    style: const TextStyle(
-                                        fontSize: 11, color: AppColors.muted)),
-                                const Text('·',
-                                    style: TextStyle(color: AppColors.muted)),
-                                Text(starRatingLabel(t.stars),
-                                    style: const TextStyle(
-                                        fontSize: 11, color: AppColors.gold)),
-                                const Text('·',
-                                    style: TextStyle(color: AppColors.muted)),
-                              ],
-                              FaIcon(FontAwesomeIcons.solidCalendar,
-                                  size: 10, color: accent),
-                              Text(tr(t.days),
-                                  style: const TextStyle(
-                                      fontSize: 11, color: AppColors.muted)),
-                              if (t.busType != null) ...[
-                                const Text('·',
-                                    style: TextStyle(color: AppColors.muted)),
-                                FaIcon(FontAwesomeIcons.bus,
-                                    size: 10, color: accent),
-                                Text(
-                                    tr('trip.card.bus_seats')
-                                        .replaceAll(':n', t.busType!),
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.text)),
-                              ],
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(
+                        child: Text(title,
+                            style: TextStyle(
+                                fontSize: titleSize,
+                                height: 1.4,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF111827))),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        margin: const EdgeInsets.only(top: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                            gradient: _gold,
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: const Color(0xFFB8892F).withValues(alpha: 0.25),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3)),
                             ]),
-                        const SizedBox(height: 6),
-                        Wrap(spacing: 5, runSpacing: 5, children: [
-                          for (final f in t.feats.take(3))
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                  color: tier.borderColor != null
-                                      ? Colors.white
-                                      : AppColors.bg,
-                                  border: Border.all(
-                                      color:
-                                          tier.borderColor ?? AppColors.border),
-                                  borderRadius: BorderRadius.circular(20)),
-                              child: Text(tr(f),
-                                  style: const TextStyle(
-                                      fontSize: 10, color: AppColors.text)),
-                            ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const FaIcon(FontAwesomeIcons.clock, size: 10, color: _ink),
+                          const SizedBox(width: 4),
+                          Text(_daysLabel(t.days),
+                              style: const TextStyle(
+                                  fontSize: 11.5, fontWeight: FontWeight.w700, color: _ink)),
                         ]),
-                      ]),
+                      ),
+                    ]),
+                    const SizedBox(height: 6),
+                    Wrap(
+                        spacing: 8,
+                        runSpacing: 5,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(tr(t.provider),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 12.5, fontWeight: FontWeight.w600, color: _muted)),
+                          _tierPill(t),
+                          if (suggested) const SuggestedBadge(),
+                        ]),
+                  ]),
                 ),
               ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                    color: tier.softBg, borderRadius: BorderRadius.circular(9)),
-                // Every stop in order (Riyadh → Makkah → Madinah). City
-                // labels take only their own width, so the lines absorb the
-                // rest and the destination sits at the far end (left in RTL).
-                child: Row(children: [
-                  for (var i = 0; i < stops.length; i++) ...[
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 110),
-                      child: Text(tr(stops[i].city),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.text)),
-                    ),
-                    if (i < stops.length - 1) ...[
-                      const SizedBox(width: 6),
-                      const Expanded(child: _RouteDash()),
-                      Container(
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                              color: tier.gradient == null ? accent : null,
-                              gradient: tier.gradient,
-                              shape: BoxShape.circle),
-                          alignment: Alignment.center,
-                          child: Transform.scale(
-                              scaleX: Directionality.of(context) ==
-                                      TextDirection.rtl
-                                  ? -1
-                                  : 1,
-                              child: const FaIcon(FontAwesomeIcons.plane,
-                                  size: 8, color: Colors.white))),
-                      const Expanded(child: _RouteDash()),
-                      const SizedBox(width: 6),
-                    ],
-                  ],
-                ]),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                  color: tier.footerBg,
-                  border: Border(top: BorderSide(color: tier.footerBorder))),
-              child: Row(children: [
+              const SizedBox(height: 14),
+              // ── timeline: departure → bus → [Makkah stop] → bus → destination
+              Row(children: [
+                _point(
+                  big: t.depTime != null ? _time(t.depTime!) : from,
+                  small: t.depTime != null ? from : (_ar ? 'الانطلاق' : 'Departure'),
+                  bigIsCity: t.depTime == null,
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Row(children: [
-                    // Company logo, same 26×26 rounded box as the letter
-                    // tile it replaces (the tile stays as the fallback).
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(7),
-                      child: t.providerLogo != null
-                          ? CachedNetworkImage(
-                              imageUrl: t.providerLogo!,
-                              width: 26,
-                              height: 26,
-                              fit: BoxFit.cover,
-                              placeholder: (_, __) => _letterTile(),
-                              errorWidget: (_, __, ___) => _letterTile(),
-                            )
-                          : _letterTile(),
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(tr(t.provider),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 10.5,
-                              color: AppColors.muted,
-                              fontWeight: FontWeight.w600)),
-                    ),
+                    const Expanded(child: _RouteDash()),
+                    _busDot(),
+                    for (final s in middle) ...[
+                      const Expanded(child: _RouteDash()),
+                      Container(
+                        height: 24,
+                        padding: const EdgeInsets.symmetric(horizontal: 9),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                            gradient: _gold, borderRadius: BorderRadius.circular(999)),
+                        child: Text(_short(s.city),
+                            style: const TextStyle(
+                                fontSize: 11.5, fontWeight: FontWeight.w700, color: _ink)),
+                      ),
+                      const Expanded(child: _RouteDash()),
+                      _busDot(),
+                    ],
+                    const Expanded(child: _RouteDash()),
                   ]),
                 ),
                 const SizedBox(width: 8),
-                // Company name takes all the free space (full name when it
-                // fits, ellipsis otherwise); price sits 10px before the book
-                // button, which is at the row's far end (left edge in RTL).
-                Column(mainAxisSize: MainAxisSize.min, children: [
+                _point(big: to, small: hasMadinah && middle.isNotEmpty ? (_ar ? 'المحطة الأخيرة' : 'Last stop') : (_ar ? 'الوصول' : 'Arrival'), bigIsCity: true),
+              ]),
+              const SizedBox(height: 12),
+              // ── tags
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                if (oneWay != null)
+                  _tag(oneWay)
+                else
+                  _tag(hasMadinah ? (_ar ? 'مكة + المدينة' : 'Makkah + Madinah') : (_ar ? 'مكة فقط' : 'Makkah only')),
+                if (t.rating > 0 && oneWay == null) _tag(_ar ? 'فندق ${t.rating} نجوم' : '${t.rating}★ hotel'),
+                if (t.hotel.isNotEmpty && oneWay == null) _tag(tr(t.hotel)),
+                if (t.busType != null) _tag(tr('trip.card.bus_seats').replaceAll(':n', t.busType!)),
+                if (t.hasGuide && oneWay == null) _tag(_ar ? 'مرشد ديني' : 'Guide'),
+                if (t.payAtBus)
+                  _tag(_ar ? 'ادفع عند الباص' : 'Pay at the bus',
+                      bg: const Color(0xFFECFDF5), fg: const Color(0xFF15803D)),
+              ]),
+            ]),
+          ),
+          // ── perforation with side notches
+          SizedBox(
+            height: 18,
+            child: Stack(alignment: Alignment.center, children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 13),
+                child: _Perforation(),
+              ),
+              PositionedDirectional(start: -9, child: _notch()),
+              PositionedDirectional(end: -9, child: _notch()),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(13, 8, 13, 12),
+            // 2026-12-04: price at the start (right in Arabic), return time under it, «احجز» at the end.
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   FittedBox(
                     fit: BoxFit.scaleDown,
-                    // Bold amount + a smaller currency word: in Arabic only
-                    // the first word ("ريال" / "جنيه"), otherwise the ISO code.
+                    alignment: AlignmentDirectional.centerStart,
                     child: Text.rich(
-                        // Arabic reads RTL: amount then currency ("110 ر.س");
-                        // other languages put the code first ("SAR 110").
                         TextSpan(children: [
-                          for (final part
-                              in (LocaleState.locale.value.languageCode == 'ar'
-                                  ? ['amount', 'currency']
-                                  : ['currency', 'amount']))
-                            part == 'amount'
-                                ? TextSpan(
-                                    text: '${t.price}',
-                                    style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w900))
-                                : TextSpan(
-                                    text: ' ${_cardCurrency(t.currency)} ',
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600)),
+                          TextSpan(
+                              text: intl.NumberFormat('#,##0', 'en').format(t.price),
+                              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+                          TextSpan(
+                              text: ' ${_cardCurrency(t.currency)}',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                         ]),
                         maxLines: 1,
-                        style: TextStyle(color: accent)),
+                        style: const TextStyle(color: Color(0xFF111827))),
                   ),
+                  if (t.retTime != null)
+                    Row(children: [
+                      const FaIcon(FontAwesomeIcons.rotateLeft, size: 10, color: _goldText),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                            _ar ? 'العودة من مكة ${_time(t.retTime!)}' : 'Return from Makkah ${_time(t.retTime!)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: _muted)),
+                      ),
+                    ]),
                 ]),
-                const SizedBox(width: 10),
-                GestureDetector(
-                  onTap: onBook,
-                  child: Container(
-                    // Wide button; the label itself stays a plain word.
-                    constraints: const BoxConstraints(minWidth: 120),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 22, vertical: 9),
-                    decoration: BoxDecoration(
-                        color: tier.gradient == null ? accent : null,
-                        gradient: tier.gradient,
-                        borderRadius: BorderRadius.circular(9)),
-                    child: Text(tr('trip.card.book'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800)),
-                  ),
+              ),
+              const SizedBox(width: 10),
+              GestureDetector(
+                onTap: onBook,
+                child: Container(
+                  height: 42,
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(gradient: _gold, borderRadius: BorderRadius.circular(12)),
+                  child: Text(tr('trip.card.book'),
+                      style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: _ink)),
                 ),
-              ]),
-            ),
-          ]),
-          // VIP / premium: corner ribbon is the only tier marker.
-          // Smaller sash here: the result card's photo is only 70px.
-          if (t.vip)
-            const Positioned(top: 0, right: 0, child: VipRibbon(size: 64))
-          else if (t.premium)
-            const Positioned(
-                top: 0, right: 0, child: VipRibbon.premium(size: 64)),
+              ),
+            ]),
+          ),
         ]),
       ),
     );
   }
 
-  Widget _letterTile() => Container(
-      width: 26,
-      height: 26,
-      color: result.providerColor,
+  Widget _thumbFallback() => Container(
+      color: const Color(0xFFF7F3EA),
       alignment: Alignment.center,
-      child: Text(result.providerLetter,
-          style: const TextStyle(
-              color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)));
+      child: const Text('🕋', style: TextStyle(fontSize: 26)));
+
+  Widget _tierPill(UmrahResult t) {
+    final (label, bg, fg, grad) = t.vip
+        ? ('VIP', null, _ink, _gold)
+        : t.premium
+            ? (_ar ? 'مميزة' : 'Premium', const Color(0xFF3B2A18), const Color(0xFFE6C66F), null)
+            : (_ar ? 'اقتصادية' : 'Economy', const Color(0xFFF7F3EA), const Color(0xFF3A2E1A), null);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+          color: bg, gradient: grad, borderRadius: BorderRadius.circular(999)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (t.vip) ...[
+          const FaIcon(FontAwesomeIcons.crown, size: 9, color: _ink),
+          const SizedBox(width: 4),
+        ],
+        Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+      ]),
+    );
+  }
+
+  Widget _point({required String big, required String small, required bool bigIsCity}) =>
+      ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 56, maxWidth: 96),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(big,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: bigIsCity ? 14.5 : 17,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF111827))),
+          Text(small,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: _muted)),
+        ]),
+      );
+
+  Widget _busDot() => Container(
+        width: 26,
+        height: 26,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+            color: const Color(0xFFFBF5E8),
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFFD9B45F))),
+        child: const FaIcon(FontAwesomeIcons.bus, size: 11, color: _goldText),
+      );
+
+  Widget _tag(String s, {Color bg = const Color(0xFFF7F3EA), Color fg = const Color(0xFF3A2E1A)}) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+        child: Text(s, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg)),
+      );
+
+  Widget _notch() => Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+          color: AppColors.bg,
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFFEADBB8))));
+}
+
+class _Perforation extends StatelessWidget {
+  const _Perforation();
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final n = (c.maxWidth / 9).floor();
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (var i = 0; i < n; i++)
+              Container(width: 5, height: 1.5, color: _ResultCard._line),
+          ],
+        );
+      });
 }
 
 class _RouteDash extends StatelessWidget {
@@ -1267,5 +1313,5 @@ class _RouteDash extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Container(height: 1.5, color: AppColors.border);
+      Container(height: 1.5, color: const Color(0xFFE7D7B1));
 }
