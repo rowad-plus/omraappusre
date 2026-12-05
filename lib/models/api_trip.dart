@@ -94,6 +94,12 @@ class ApiTrip {
 
   /// Bus departure / return-from-Makkah times («13:00»), from the schedule API (2026-12-04 ticket card).
   final List<String> departureTimes;
+  /// day-times-20261206: weekday (0 = الأحد) → that day's own bus times (e.g. الخميس بعد العصر).
+  final Map<int, List<String>> dayDepartureTimes;
+
+  /// Bus departure times on [date]: the day's own times when the office set them.
+  List<String> departureTimesOn(DateTime? date) =>
+      date == null ? departureTimes : (dayDepartureTimes[date.weekday % 7] ?? departureTimes);
   final List<String> returnTimes;
 
   /// Seriousness deposit % paid online for «الدفع عند الباص» (0 = none).
@@ -157,6 +163,7 @@ class ApiTrip {
     this.privateRoomPrice,
     this.payAtBus = false,
     this.departureTimes = const [],
+    this.dayDepartureTimes = const {},
     this.returnTimes = const [],
     this.payAtBusDeposit = 0,
     this.whatsappBooking = true,
@@ -230,6 +237,12 @@ class ApiTrip {
       privateRoomPrice: (j['private_room_price'] as num?)?.toDouble(),
       payAtBus: j['pay_at_bus'] == true || j['pay_at_bus'] == 1,
       departureTimes: (j['departure_times'] as List<dynamic>? ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList(),
+      dayDepartureTimes: {
+        if (j['day_departure_times'] is Map)
+          for (final e in (j['day_departure_times'] as Map).entries)
+            if (int.tryParse('${e.key}') != null && e.value is List && (e.value as List).isNotEmpty)
+              int.parse('${e.key}'): (e.value as List).map((x) => '$x').toList(),
+      },
       returnTimes: (j['return_times'] as List<dynamic>? ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList(),
       payAtBusDeposit: (j['pay_at_bus_deposit'] as num?)?.toDouble() ?? 0,
       whatsappBooking: j['whatsapp_booking'] != false && j['whatsapp_booking'] != 0,

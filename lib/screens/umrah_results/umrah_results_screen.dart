@@ -286,7 +286,9 @@ class _UmrahResultsScreenState extends State<UmrahResultsScreen> {
       stops: t.routeStops,
       countryCode: countryCode,
       roomOptions: t.roomOptions,
-      depTime: t.departureTimes.isNotEmpty ? t.departureTimes.first : null,
+      depTime: t.departureTimesOn(DateTime.tryParse(_selectedDate)).isNotEmpty
+          ? t.departureTimesOn(DateTime.tryParse(_selectedDate)).first
+          : null,
       retTime: t.returnTimes.isNotEmpty ? t.returnTimes.first : null,
       payAtBus: t.payAtBus,
       hasGuide: t.hasGuide,

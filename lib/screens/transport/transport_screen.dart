@@ -354,7 +354,7 @@ class _TransportScreenState extends State<TransportScreen> {
     final city = _short((go ? t.oneWayFrom : t.oneWayTo) ?? t.departureCityName ?? '');
     final from = go ? city : 'مكة';
     final to = go ? 'مكة' : city;
-    final times = go ? t.departureTimes : t.returnTimes;
+    final times = go ? t.departureTimesOn(_date) : t.returnTimes;
     final backTimes = round ? ret.returnTimes : const <String>[];
     final trip = t.toTrip();
     final daily = t.scheduleType == 'daily';
