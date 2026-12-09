@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../widgets/office_check_dialog.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../widgets/booking_ticket_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../../l10n/translations.dart';
 import '../../models/api_booking.dart';
@@ -202,6 +203,7 @@ class _TripTrackingScreenState extends State<TripTrackingScreen>
                         _successBanner(d),
                       _hero(d),
                       const SizedBox(height: 14),
+                      if (d.ticket != null) BookingTicketCard(t: d.ticket!),
                       if (_officeCheck != null) _officeCheckCard(_officeCheck!),
                       _peopleCard(d),
                       _stagesCard(d),

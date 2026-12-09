@@ -18,7 +18,6 @@ import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_header.dart';
 import '../../widgets/h_scroll_auto.dart';
 import '../../widgets/room_badge.dart';
-import '../../widgets/trip_card_parts.dart';
 import '../trip_detail/trip_detail_screen.dart';
 import '../booking/booking_sheet.dart';
 
@@ -1102,7 +1101,6 @@ class _ResultCard extends StatelessWidget {
                               style: const TextStyle(
                                   fontSize: 12.5, fontWeight: FontWeight.w600, color: _muted)),
                           _tierPill(t),
-                          if (suggested) const SuggestedBadge(),
                         ]),
                   ]),
                 ),

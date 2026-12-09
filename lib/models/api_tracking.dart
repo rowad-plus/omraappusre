@@ -47,6 +47,9 @@ class ApiTracking {
   final String? applicantPhone;
   final List<TrackingTraveler> travelers;
 
+  /// booking-ticket-20261209 «تذكرة الحجز» (null on an older backend).
+  final Map<String, dynamic>? ticket;
+
   const ApiTracking({
     required this.bookingId,
     required this.ref,
@@ -81,6 +84,7 @@ class ApiTracking {
     this.applicantName,
     this.applicantPhone,
     this.travelers = const [],
+    this.ticket,
   });
 
   bool get isTerminated => status == 'cancelled' || status == 'rejected';
@@ -132,6 +136,7 @@ class ApiTracking {
       travelers: ((j['travelers'] as List<dynamic>?) ?? const [])
           .map((t) => TrackingTraveler.fromJson(t as Map<String, dynamic>))
           .toList(),
+      ticket: j['ticket'] is Map ? (j['ticket'] as Map).cast<String, dynamic>() : null,
     );
   }
 }
