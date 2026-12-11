@@ -132,7 +132,8 @@ class _TripTrackingScreenState extends State<TripTrackingScreen>
   Future<void> _load() async {
     final state = context.read<AppState>();
     final data = await state.fetchTracking(widget.bookingId);
-    final checks = await state.fetchOfficeChecks();
+    // contact-transfer-20261211: «هل تواصل معك المكتب؟» shows first.
+    final checks = [...await state.fetchContactChecks(), ...await state.fetchOfficeChecks()];
     if (!mounted) return;
     _officeCheck = checks.where((e) => e['booking_id'] == widget.bookingId).firstOrNull;
     setState(() {
@@ -232,14 +233,14 @@ class _TripTrackingScreenState extends State<TripTrackingScreen>
             const Icon(Icons.handshake_outlined, color: Color(0xFFB45309)),
             const SizedBox(width: 8),
             Expanded(
-                child: Text(tr('office_check.card_title'),
+                child: Text(it['kind'] == 'contact' ? '${it['title'] ?? ''}' : tr('office_check.card_title'),
                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800))),
           ]),
           const SizedBox(height: 6),
           Text('${it['question'] ?? tr('office_check.title')}',
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.5)),
           const SizedBox(height: 4),
-          Text(tr('office_check.hint'),
+          Text('${it['hint'] ?? ''}'.isNotEmpty ? '${it['hint']}' : tr('office_check.hint'),
               style: const TextStyle(fontSize: 12, color: AppColors.muted, height: 1.5)),
           const SizedBox(height: 10),
           Row(children: [
@@ -249,7 +250,7 @@ class _TripTrackingScreenState extends State<TripTrackingScreen>
                 onPressed: () async {
                   if (await showOfficeCheckDialog(context, it)) _load();
                 },
-                child: Text(tr('office_check.title')),
+                child: Text(it['kind'] == 'contact' ? '${it['title'] ?? ''}' : tr('office_check.title')),
               ),
             ),
           ]),

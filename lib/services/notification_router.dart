@@ -29,6 +29,11 @@ Future<void> openNotificationTarget(Map<String, dynamic> data) async {
     if (await openOfficeCheckFor(ctx, bookingId)) return;
     if (!ctx.mounted) return;
   }
+  // contact-transfer-20261211: «هل تواصل معك المكتب؟»
+  if (bookingId != null && ('${data['type'] ?? ''}' == 'booking.contact_check' || data['action'] == 'contact_check')) {
+    if (await openOfficeCheckFor(ctx, bookingId, contact: true)) return;
+    if (!ctx.mounted) return;
+  }
   if (bookingId != null) {
     final booking = await ctx.read<AppState>().fetchBookingDetail(bookingId);
     final sheetCtx = navigatorKey.currentContext;

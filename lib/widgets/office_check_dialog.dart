@@ -24,7 +24,8 @@ Future<void> askPendingOfficeChecks(BuildContext context) async {
   final state = context.read<AppState>();
   if (!state.isLoggedIn) return;
   _askedThisSession = true;
-  final items = await state.fetchOfficeChecks();
+  // contact-transfer-20261211: «هل تواصل معك المكتب؟» first, then «هل تم الحجز مع المكتب؟».
+  final items = [...await state.fetchContactChecks(), ...await state.fetchOfficeChecks()];
   for (final it in items.take(3)) {
     if (!context.mounted) return;
     await showOfficeCheckDialog(context, it);
@@ -32,8 +33,9 @@ Future<void> askPendingOfficeChecks(BuildContext context) async {
 }
 
 /// Opens the question for one booking (notification tap). False when nothing waits for it.
-Future<bool> openOfficeCheckFor(BuildContext context, int bookingId) async {
-  final items = await context.read<AppState>().fetchOfficeChecks();
+Future<bool> openOfficeCheckFor(BuildContext context, int bookingId, {bool contact = false}) async {
+  final state = context.read<AppState>();
+  final items = contact ? await state.fetchContactChecks() : await state.fetchOfficeChecks();
   final it = items.where((e) => e['booking_id'] == bookingId).firstOrNull;
   if (it == null || !context.mounted) return false;
   await showOfficeCheckDialog(context, it);
@@ -51,9 +53,18 @@ class _OfficeCheckDialog extends StatefulWidget {
 class _OfficeCheckDialogState extends State<_OfficeCheckDialog> {
   bool _busy = false;
 
+  // contact-transfer-20261211: the server sends its own title / labels for «هل تواصل معك المكتب؟».
+  bool get _isContact => widget.item['kind'] == 'contact';
+  String _s(String key, String fallbackKey) {
+    final v = '${widget.item[key] ?? ''}'.trim();
+    return v.isNotEmpty ? v : tr(fallbackKey);
+  }
+
   Future<void> _answer(bool yes) async {
     setState(() => _busy = true);
-    final msg = await context.read<AppState>().answerOfficeCheck(widget.item['booking_id'] as int, yes);
+    final state = context.read<AppState>();
+    final id = widget.item['booking_id'] as int;
+    final msg = _isContact ? await state.answerContactCheck(id, yes) : await state.answerOfficeCheck(id, yes);
     if (!mounted) return;
     Navigator.of(context).pop(msg != null);
     if (msg != null) {
@@ -80,10 +91,10 @@ class _OfficeCheckDialogState extends State<_OfficeCheckDialog> {
           height: 40,
           decoration: BoxDecoration(color: AppColors.brand.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
           alignment: Alignment.center,
-          child: const Icon(Icons.handshake_outlined, color: AppColors.brand),
+          child: Icon(_isContact ? Icons.support_agent : Icons.handshake_outlined, color: AppColors.brand),
         ),
         const SizedBox(width: 10),
-        Expanded(child: Text(tr('office_check.title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+        Expanded(child: Text(_s('title', 'office_check.title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
       ]),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -94,7 +105,7 @@ class _OfficeCheckDialogState extends State<_OfficeCheckDialog> {
           const SizedBox(height: 8),
           Text(line, style: const TextStyle(fontSize: 12.5, color: AppColors.muted, height: 1.5)),
           const SizedBox(height: 8),
-          Text(tr('office_check.hint'), style: const TextStyle(fontSize: 12, color: AppColors.muted, height: 1.5)),
+          Text(_s('hint', 'office_check.hint'), style: const TextStyle(fontSize: 12, color: AppColors.muted, height: 1.5)),
         ],
       ),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
@@ -102,11 +113,11 @@ class _OfficeCheckDialogState extends State<_OfficeCheckDialog> {
           ? [const Padding(padding: EdgeInsets.all(8), child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)))]
           : [
               TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('office_check.later'))),
-              OutlinedButton(onPressed: () => _answer(false), child: Text(tr('office_check.no'))),
+              OutlinedButton(onPressed: () => _answer(false), child: Text(_s('no_label', 'office_check.no'))),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: AppColors.brand, foregroundColor: Colors.white),
                 onPressed: () => _answer(true),
-                child: Text(tr('office_check.yes')),
+                child: Text(_s('yes_label', 'office_check.yes')),
               ),
             ],
     );

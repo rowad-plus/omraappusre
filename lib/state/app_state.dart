@@ -723,6 +723,26 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  // contact-transfer-20261211: «هل تواصل معك المكتب؟» (10 min after booking).
+  Future<List<Map<String, dynamic>>> fetchContactChecks() async {
+    if (!isLoggedIn) return const [];
+    try {
+      final res = await api.get('/contact-checks') as Map<String, dynamic>;
+      return ((res['items'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<String?> answerContactCheck(int bookingId, bool yes) async {
+    try {
+      final res = await api.post('/contact-checks/$bookingId', {'answer': yes ? 'yes' : 'no'}) as Map<String, dynamic>;
+      return res['message'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<ApiBooking?> fetchBookingDetail(int id) async {
     try {
       final res = await api.get('/bookings/$id') as Map<String, dynamic>;
