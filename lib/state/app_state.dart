@@ -87,6 +87,8 @@ class AppState extends ChangeNotifier {
   }
 
   void _clearSession() {
+    // Back to visitor: keep getting the general (all app users) notifications.
+    PushService.instance.registerGuest();
     isLoggedIn = false;
     userId = null;
     userName = '';
@@ -132,7 +134,11 @@ class AppState extends ChangeNotifier {
     }
     sessionLoading = false;
     notifyListeners();
-    if (isLoggedIn) _registerPush();
+    if (isLoggedIn) {
+      _registerPush();
+    } else {
+      PushService.instance.registerGuest();
+    }
   }
 
   /// Registers this phone's FCM token so booking updates (confirmation,

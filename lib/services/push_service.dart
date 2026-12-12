@@ -93,6 +93,32 @@ class PushService {
     _ready = true;
   }
 
+  /// قناة عامة لكل من نزّل التطبيق بدون تسجيل دخول — لوحة التحكم ترسل لها
+  /// «إرسال لكل من نزّل التطبيق». المسجّل يخرج منها لأن إشعاره يوصله على
+  /// توكن جهازه (عشان مايوصلوش نفس الإشعار مرتين).
+  static const String guestsTopic = 'customers_guests';
+
+  Future<void> _waitForApns() async {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    for (var i = 0;
+        i < 20 && await FirebaseMessaging.instance.getAPNSToken() == null;
+        i++) {
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+  }
+
+  /// زائر بدون حساب: يطلب إذن الإشعارات ويشترك في القناة العامة.
+  Future<void> registerGuest() async {
+    if (!_ready) return;
+    try {
+      await FirebaseMessaging.instance.requestPermission();
+      await _waitForApns();
+      await FirebaseMessaging.instance.subscribeToTopic(guestsTopic);
+    } catch (e) {
+      debugPrint('Push guest subscribe failed: $e');
+    }
+  }
+
   /// بعد تسجيل الدخول (أو استرجاع الجلسة): يطلب إذن الإشعارات ويبعت
   /// توكن الجهاز للسيرفر عن طريق [send]، ويعيد إرساله لو اتغيّر.
   Future<void> register(Future<void> Function(String token) send) async {
@@ -102,13 +128,10 @@ class PushService {
       // On iPhone getToken() throws until Apple's APNs token has arrived,
       // which is usually a moment after launch — the token then never
       // reached the server and iOS got no push at all. Wait for it first.
-      if (defaultTargetPlatform == TargetPlatform.iOS) {
-        for (var i = 0;
-            i < 20 && await FirebaseMessaging.instance.getAPNSToken() == null;
-            i++) {
-          await Future.delayed(const Duration(milliseconds: 500));
-        }
-      }
+      await _waitForApns();
+      try {
+        await FirebaseMessaging.instance.unsubscribeFromTopic(guestsTopic);
+      } catch (_) {}
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null) {
         await send(token);
