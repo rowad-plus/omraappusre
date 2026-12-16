@@ -98,6 +98,8 @@ class _AppShellState extends State<AppShell> {
   /// before a single trip could load — on every launch. The country/city
   /// is now remembered, so a returning user's trips start loading at once.
   Future<void> _detectCountry() async {
+    // Ask for the phone's location once (city-level) for nearest-city ranking.
+    GpsLocation.start();
     SharedPreferences? prefs;
     try {
       prefs = await SharedPreferences.getInstance();

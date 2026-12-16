@@ -8,6 +8,8 @@
 	<array>
 		<string>remote-notification</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>لعرض رحلات العمرة المنطلقة من أقرب مدينة لك أولاً.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>لتسجيل الصوت عند تصوير فيديو لإرفاقه.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

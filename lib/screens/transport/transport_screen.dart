@@ -1,3 +1,4 @@
+import '../../services/location_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -56,13 +57,20 @@ class _TransportScreenState extends State<TransportScreen> {
     super.initState();
     CountryState.selected.addListener(_reload);
     CountryState.selectedCityId.addListener(_reload);
+    GpsLocation.point.addListener(_onGps);
     _load();
+  }
+
+  /// The phone's GPS point arrived — re-rank only when no city is chosen.
+  void _onGps() {
+    if (CountryState.selectedCityId.value == null) _load(force: true);
   }
 
   @override
   void dispose() {
     CountryState.selected.removeListener(_reload);
     CountryState.selectedCityId.removeListener(_reload);
+    GpsLocation.point.removeListener(_onGps);
     super.dispose();
   }
 

@@ -1,3 +1,4 @@
+import '../../services/location_service.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
@@ -54,7 +55,13 @@ class _UmrahScreenState extends State<UmrahScreen> {
     CountryState.selected.addListener(_onCountryChanged);
     CountryState.detecting.addListener(_onCountryChanged);
     CountryState.selectedCityId.addListener(_onCountryChanged);
+    GpsLocation.point.addListener(_onGps);
     _maybeLoad();
+  }
+
+  /// The phone's GPS point arrived — re-rank only when no city is chosen.
+  void _onGps() {
+    if (CountryState.selectedCityId.value == null) _maybeLoad(force: true);
   }
 
   @override
@@ -62,6 +69,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
     CountryState.selected.removeListener(_onCountryChanged);
     CountryState.detecting.removeListener(_onCountryChanged);
     CountryState.selectedCityId.removeListener(_onCountryChanged);
+    GpsLocation.point.removeListener(_onGps);
     super.dispose();
   }
 

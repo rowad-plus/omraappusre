@@ -1,3 +1,4 @@
+import '../../services/location_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../utils/currency_label.dart';
 import 'package:flutter/material.dart';
@@ -182,6 +183,7 @@ class _UmrahResultsScreenState extends State<UmrahResultsScreen> {
     CountryState.selected.addListener(_onCountryChanged);
     CountryState.detecting.addListener(_onCountryChanged);
     CountryState.selectedCityId.addListener(_onCountryChanged);
+    GpsLocation.point.addListener(_onGps);
     NavState.searchRequest.addListener(_onSearchRequest);
     _maybeLoad();
   }
@@ -402,11 +404,17 @@ class _UmrahResultsScreenState extends State<UmrahResultsScreen> {
     ];
   }
 
+  /// The phone's GPS point arrived — re-rank only when no city is chosen.
+  void _onGps() {
+    if (CountryState.selectedCityId.value == null) _maybeLoad(force: true);
+  }
+
   @override
   void dispose() {
     CountryState.selected.removeListener(_onCountryChanged);
     CountryState.detecting.removeListener(_onCountryChanged);
     CountryState.selectedCityId.removeListener(_onCountryChanged);
+    GpsLocation.point.removeListener(_onGps);
     NavState.searchRequest.removeListener(_onSearchRequest);
     _searchCtrl.dispose();
     super.dispose();

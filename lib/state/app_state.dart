@@ -11,6 +11,7 @@ import '../models/api_hotel.dart';
 import '../models/api_trip.dart';
 import '../models/country.dart';
 import '../models/schedule_result.dart';
+import '../services/location_service.dart';
 import '../services/api_client.dart';
 import '../services/push_service.dart';
 import 'locale_state.dart';
@@ -272,6 +273,8 @@ class AppState extends ChangeNotifier {
         // Ranking only (not a filter): this city's trips first, then the
         // nearest. Without it the server uses the phone's IP location.
         if (priorityCityId != null) 'cities[]': priorityCityId,
+        // No city chosen → the server ranks from the phone's GPS point.
+        ...GpsLocation.query,
       }) as Map<String, dynamic>;
       return (res['trips'] as List<dynamic>)
           .map((t) => ApiTrip.fromJson(t as Map<String, dynamic>))
@@ -301,6 +304,7 @@ class AppState extends ChangeNotifier {
               '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
         if (type != null) 'trip_type': type,
         'with_suggested': 1,
+        ...GpsLocation.query,
       }) as Map<String, dynamic>;
       return ScheduleResult.fromJson(res);
     } catch (_) {
