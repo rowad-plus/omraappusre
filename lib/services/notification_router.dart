@@ -10,6 +10,7 @@ import '../screens/more/notifications_screen.dart';
 import '../screens/more/order_detail_sheet.dart';
 import '../state/app_state.dart';
 import '../widgets/office_check_dialog.dart';
+import 'chat_backend.dart';
 
 /// Lets push notifications open screens from outside the widget tree.
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -24,6 +25,11 @@ Future<void> openNotificationTarget(Map<String, dynamic> data) async {
   if (nav == null || ctx == null) return;
 
   final bookingId = _asInt(data['booking_id']);
+  // ticket-chat-20261219: a chat message opens the conversation
+  if (bookingId != null && '${data['type'] ?? ''}' == 'chat') {
+    await openBookingChat(ctx, bookingId);
+    return;
+  }
   // office-commission-20261204: «هل تم الحجز مع المكتب؟» opens the question itself.
   if (bookingId != null && ('${data['type'] ?? ''}' == 'booking.office_check' || data['action'] == 'office_check')) {
     if (await openOfficeCheckFor(ctx, bookingId)) return;

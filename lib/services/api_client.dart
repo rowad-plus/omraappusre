@@ -118,7 +118,8 @@ class ApiClient {
       if (v != null) request.fields[k] = v.toString();
     });
     for (var i = 0; i < files.length; i++) {
-      request.files.add(http.MultipartFile.fromBytes(files[i].key, files[i].value, filename: 'media_$i'));
+      final parts = files[i].key.split('::'); // ticket-chat-20261219: "field::filename"
+      request.files.add(http.MultipartFile.fromBytes(parts[0], files[i].value, filename: parts.length > 1 ? parts[1] : 'media_$i'));
     }
 
     final streamed = await _http.send(request);

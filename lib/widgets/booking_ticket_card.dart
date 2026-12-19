@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -170,8 +171,8 @@ class BookingTicketCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
               child: Row(children: [
                 Expanded(child: Text(_s(pay['label']), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: payFg))),
-                if (payKey != 'deposit')
-                  Text(_money(payKey == 'paid' ? pay['total'] : pay['remaining'], cur),
+                if (remaining > 0) // ticket-chat-20261219: no price on the ticket, only what is still owed
+                  Text(_money(pay['remaining'], cur),
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: payFg)),
               ]),
             ),
@@ -188,18 +189,14 @@ class BookingTicketCard extends StatelessWidget {
             ),
             if (_s(trip['departure_location']).isNotEmpty)
               Padding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 14), child: cell(_l('departure_point'), _s(trip['departure_location']))),
-            Container(
-              margin: const EdgeInsets.fromLTRB(18, 0, 18, 14),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: const Color(0xFFF7F3EA), borderRadius: BorderRadius.circular(12)),
-              child: Column(children: [
-                sumRow(_l('total'), _money(pay['total'], cur)),
-                sumRow(_l('paid'), _money(pay['paid'], cur)),
-                if (remaining > 0)
-                  sumRow('${_l('remaining')}${pay['remaining_note'] != null ? ' — ${pay['remaining_note']}' : ''}', _money(remaining, cur),
-                      color: const Color(0xFF7A5A12), bold: true),
-              ]),
-            ),
+            if (remaining > 0)
+              Container(
+                margin: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: const Color(0xFFF7F3EA), borderRadius: BorderRadius.circular(12)),
+                child: sumRow('${_l('remaining')}${pay['remaining_note'] != null ? ' — ${pay['remaining_note']}' : ''}', _money(remaining, cur),
+                    color: const Color(0xFF7A5A12), bold: true),
+              ),
             SizedBox(
               height: 24,
               child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
@@ -214,19 +211,44 @@ class BookingTicketCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
               child: Column(children: [
-                Semantics(
-                  label: _s(t['ref']),
-                  child: CustomPaint(
-                    size: Size(double.infinity, 64),
-                    painter: _BarcodePainter(_s((t['barcode'] as Map?)?['modules'])),
+                // ticket-chat-20261219: QR (the office scans it at the bus); old payloads keep the barcode
+                if (_s((t['qr'] as Map?)?['text']).isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE9E1D2))),
+                    child: QrImageView(
+                      data: _s((t['qr'] as Map?)?['text']),
+                      size: 176,
+                      padding: EdgeInsets.zero,
+                      semanticsLabel: _s(t['ref']),
+                      eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: _ink),
+                      dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: _ink),
+                    ),
+                  )
+                else
+                  Semantics(
+                    label: _s(t['ref']),
+                    child: CustomPaint(
+                      size: Size(double.infinity, 64),
+                      painter: _BarcodePainter(_s((t['barcode'] as Map?)?['modules'])),
+                    ),
                   ),
-                ),
                 const SizedBox(height: 8),
                 Text(_s(t['ref']),
                     textDirection: TextDirection.ltr,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 3, color: _ink)),
                 const SizedBox(height: 4),
-                Text(_l('barcode_hint'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: _muted)),
+                if (_s(t['boarded_at']).isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(color: const Color(0xFFE7F6EC), borderRadius: BorderRadius.circular(99)),
+                    child: const Text('✓ تم الركوب', style: TextStyle(color: Color(0xFF16733A), fontWeight: FontWeight.w700, fontSize: 12)),
+                  ),
+                ],
+                const SizedBox(height: 4),
+                Text(_l('barcode_hint').replaceAll('الباركود', 'رمز QR').replaceAll('barcode', 'QR code').replaceAll('Barcode', 'QR code'),
+                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: _muted)),
               ]),
             ),
           ]),

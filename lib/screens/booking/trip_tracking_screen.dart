@@ -11,6 +11,7 @@ import '../../core/theme/app_colors.dart';
 import '../../l10n/translations.dart';
 import '../../models/api_booking.dart';
 import '../../models/api_tracking.dart';
+import '../../services/chat_backend.dart';
 import '../../services/live_updates.dart';
 import '../../state/app_state.dart';
 import '../../state/locale_state.dart';
@@ -129,9 +130,16 @@ class _TripTrackingScreenState extends State<TripTrackingScreen>
   // office-commission-20261204: «هل تم الحجز مع المكتب؟» waiting for this booking.
   Map<String, dynamic>? _officeCheck;
 
+  // ticket-chat-20261219: floating WhatsApp-style chat button — only while the trip hasn't ended.
+  bool _chatOpen = false;
+  int _chatUnread = 0;
+
   Future<void> _load() async {
     final state = context.read<AppState>();
     final data = await state.fetchTracking(widget.bookingId);
+    final chat = await fetchBookingChatState(state.api, widget.bookingId);
+    _chatOpen = chat.open;
+    _chatUnread = chat.unread;
     // contact-transfer-20261211: «هل تواصل معك المكتب؟» shows first.
     final checks = [...await state.fetchContactChecks(), ...await state.fetchOfficeChecks()];
     if (!mounted) return;
@@ -145,6 +153,33 @@ class _TripTrackingScreenState extends State<TripTrackingScreen>
       _loading = false;
     });
   }
+
+  Widget _chatFab() => Stack(clipBehavior: Clip.none, children: [
+        FloatingActionButton(
+          heroTag: 'chat-fab',
+          backgroundColor: const Color(0xFF25D366),
+          foregroundColor: Colors.white,
+          shape: const CircleBorder(),
+          tooltip: 'محادثة المكتب',
+          onPressed: () async {
+            await openBookingChat(context, widget.bookingId);
+            if (mounted) _load();
+          },
+          child: const FaIcon(FontAwesomeIcons.whatsapp, size: 30),
+        ),
+        if (_chatUnread > 0)
+          Positioned(
+            top: -4,
+            right: -4,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              constraints: const BoxConstraints(minWidth: 22),
+              decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(11), border: Border.all(color: Colors.white, width: 2)),
+              child: Text(_chatUnread > 99 ? '99+' : '$_chatUnread',
+                  textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+            ),
+          ),
+      ]);
 
   Future<void> _pay() async {
     if (_paying) return;
@@ -177,6 +212,11 @@ class _TripTrackingScreenState extends State<TripTrackingScreen>
     final d = _data;
     return Scaffold(
       backgroundColor: AppColors.bg,
+      // Bottom-left on screen in every language (end = left in Arabic).
+      floatingActionButtonLocation: Directionality.of(context) == ui.TextDirection.rtl
+          ? FloatingActionButtonLocation.endFloat
+          : FloatingActionButtonLocation.startFloat,
+      floatingActionButton: _chatOpen && d != null && !d.isTerminated ? _chatFab() : null,
       appBar: AppBar(
         backgroundColor: Colors.white,
         foregroundColor: AppColors.text,
@@ -198,13 +238,31 @@ class _TripTrackingScreenState extends State<TripTrackingScreen>
                   color: AppColors.brand,
                   onRefresh: _load,
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
+                    padding: EdgeInsets.fromLTRB(14, 14, 14, _chatOpen ? 96 : 28),
                     children: [
                       if (widget.justBooked && !d.isTerminated)
                         _successBanner(d),
                       _hero(d),
                       const SizedBox(height: 14),
                       if (d.ticket != null) BookingTicketCard(t: d.ticket!),
+                      // ticket-chat-20261219: WhatsApp-style chat with the office (floating button too)
+                      if (_chatOpen) Padding(
+                        padding: const EdgeInsets.only(top: 12, bottom: 2),
+                        child: SizedBox(
+                          height: 50,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF008069),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            onPressed: () => openBookingChat(context, widget.bookingId),
+                            icon: const Icon(Icons.chat_rounded),
+                            label: const Text('محادثة المكتب', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       if (_officeCheck != null) _officeCheckCard(_officeCheck!),
                       _peopleCard(d),
                       _stagesCard(d),

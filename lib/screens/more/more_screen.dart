@@ -17,6 +17,7 @@ import 'my_trips_screen.dart';
 import 'orders_screen.dart';
 import 'profile_screen.dart';
 import 'notifications_screen.dart';
+import '../../services/chat_backend.dart';
 import 'settings_screen.dart';
 import 'help_screen.dart';
 import 'contact_screen.dart';
@@ -38,6 +39,7 @@ class _MoreScreenState extends State<MoreScreen> with LiveReload<MoreScreen> {
   Future<void> onLiveUpdate() => _loadUnreadCount();
 
   int _unreadCount = 0;
+  int _chatUnread = 0; // ticket-chat-20261219
 
   @override
   void initState() {
@@ -49,8 +51,9 @@ class _MoreScreenState extends State<MoreScreen> with LiveReload<MoreScreen> {
     final state = context.read<AppState>();
     if (!state.isLoggedIn) return;
     final count = await state.fetchUnreadNotificationsCount();
+    final chats = await fetchChatUnread(state.api);
     if (!mounted) return;
-    setState(() => _unreadCount = count);
+    setState(() { _unreadCount = count; _chatUnread = chats; });
   }
 
   void _push(BuildContext context, Widget screen) =>
@@ -173,6 +176,17 @@ class _MoreScreenState extends State<MoreScreen> with LiveReload<MoreScreen> {
             _MenuItem(FontAwesomeIcons.solidUser, AppColors.greenLight,
                 AppColors.green, tr('more_menu.profile'),
                 onTap: () => _push(context, const ProfileScreen())),
+            _MenuItem(FontAwesomeIcons.solidComments, const Color(0xFFDCF8E7),
+                const Color(0xFF008069), tr('more_menu.chats'),
+                badge: _chatUnread > 0 ? '$_chatUnread' : null,
+                badgeColor: const Color(0xFF25D366), onTap: () async {
+              if (!loggedIn) {
+                openLoginSheet(context);
+                return;
+              }
+              await openChatList(context, tr('more_menu.chats'));
+              _loadUnreadCount();
+            }),
             _MenuItem(FontAwesomeIcons.solidBell, const Color(0xFFEEE8FF),
                 const Color(0xFF7C3AED), tr('more_menu.notifications'),
                 badge: _unreadCount > 0 ? '$_unreadCount' : null,

@@ -9,9 +9,9 @@
 		<string>remote-notification</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>لعرض رحلات العمرة المنطلقة من أقرب مدينة لك أولاً.</string>
+	<string>لعرض رحلات العمرة المنطلقة من أقرب مدينة لك أولاً، ولإرسال موقعك للمكتب في المحادثة عندما تطلب ذلك.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>لتسجيل الصوت عند تصوير فيديو لإرفاقه.</string>
+	<string>لتسجيل رسائل صوتية ترسلها للمكتب في المحادثة، وتسجيل الصوت عند تصوير فيديو لإرفاقه.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>لاختيار صورة من الصور وإرفاقها (مثل صورة الملف الشخصي أو المستندات).</string>
 	<key>NSCameraUsageDescription</key>
