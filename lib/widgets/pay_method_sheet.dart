@@ -1,0 +1,163 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../core/theme/app_colors.dart';
+import '../state/app_state.dart';
+import '../state/locale_state.dart';
+
+/// Asks which card the customer pays with, showing the total of each choice.
+/// Prices and the surcharge percent come from the server
+/// (`GET /bookings/{id}/pay/options`). Returns the `payment_method` to send
+/// to `/pay`, or null when the customer closed the sheet.
+Future<String?> showPayMethodSheet(BuildContext context, PayOptions options) {
+  final isIos = defaultTargetPlatform == TargetPlatform.iOS;
+  final items = options.items
+      .where((o) => _icons.containsKey(o.method))
+      .where((o) => isIos || !o.method.startsWith('apple_pay'))
+      .toList();
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (context) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(_t('title'),
+                style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text)),
+            const SizedBox(height: 12),
+            for (final o in items) _tile(context, o, options.currency),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _tile(BuildContext context, PayOption o, String currency) {
+  final pct = o.feePercent == o.feePercent.roundToDouble()
+      ? o.feePercent.toStringAsFixed(0)
+      : '${o.feePercent}';
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: InkWell(
+      onTap: () => Navigator.of(context).pop(o.method),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+            border: Border.all(color: AppColors.border, width: 1.5),
+            borderRadius: BorderRadius.circular(12)),
+        child: Row(children: [
+          FaIcon(_icons[o.method], size: 20, color: AppColors.blue),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_t(o.method),
+                      style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text)),
+                  const SizedBox(height: 2),
+                  Text(
+                      o.feePercent > 0
+                          ? _t('fee').replaceAll(':p', pct)
+                          : _t('noFee'),
+                      style: const TextStyle(
+                          fontSize: 11.5, color: AppColors.muted)),
+                ]),
+          ),
+          const SizedBox(width: 8),
+          Text('${o.total} $currency',
+              style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.text)),
+        ]),
+      ),
+    ),
+  );
+}
+
+const _icons = {
+  'mada': FontAwesomeIcons.creditCard,
+  'visa': FontAwesomeIcons.ccVisa,
+  'apple_pay_mada': FontAwesomeIcons.applePay,
+  'apple_pay': FontAwesomeIcons.applePay,
+};
+
+String _t(String key) {
+  final m = _texts[key]!;
+  return m[LocaleState.locale.value.languageCode] ?? m['en']!;
+}
+
+const _texts = <String, Map<String, String>>{
+  'title': {
+    'ar': 'اختر وسيلة الدفع',
+    'en': 'Choose how to pay',
+    'fr': 'Choisissez le moyen de paiement',
+    'tr': 'Ödeme yöntemini seçin',
+    'id': 'Pilih metode pembayaran',
+    'ur': 'ادائیگی کا طریقہ منتخب کریں',
+    'ms': 'Pilih kaedah pembayaran',
+  },
+  'mada': {
+    'ar': 'بطاقة مدى',
+    'en': 'mada card',
+    'fr': 'Carte mada',
+    'tr': 'mada kartı',
+    'id': 'Kartu mada',
+    'ur': 'مدیٰ کارڈ',
+    'ms': 'Kad mada',
+  },
+  'visa': {
+    'ar': 'فيزا / ماستركارد',
+    'en': 'Visa / Mastercard',
+  },
+  'apple_pay_mada': {
+    'ar': 'أبل باي ببطاقة مدى',
+    'en': 'Apple Pay with a mada card',
+    'fr': 'Apple Pay avec une carte mada',
+    'tr': 'mada kartıyla Apple Pay',
+    'id': 'Apple Pay dengan kartu mada',
+    'ur': 'مدیٰ کارڈ کے ساتھ Apple Pay',
+    'ms': 'Apple Pay dengan kad mada',
+  },
+  'apple_pay': {
+    'ar': 'أبل باي ببطاقة أخرى غير مدى',
+    'en': 'Apple Pay with any other card',
+    'fr': 'Apple Pay avec une autre carte',
+    'tr': 'Başka bir kartla Apple Pay',
+    'id': 'Apple Pay dengan kartu lain',
+    'ur': 'کسی دوسرے کارڈ کے ساتھ Apple Pay',
+    'ms': 'Apple Pay dengan kad lain',
+  },
+  'noFee': {
+    'ar': 'بدون رسوم إضافية',
+    'en': 'No extra fee',
+    'fr': 'Sans frais supplémentaires',
+    'tr': 'Ek ücret yok',
+    'id': 'Tanpa biaya tambahan',
+    'ur': 'کوئی اضافی فیس نہیں',
+    'ms': 'Tiada caj tambahan',
+  },
+  'fee': {
+    'ar': 'يشمل رسوم :p%',
+    'en': 'Includes a :p% fee',
+    'fr': 'Frais de :p% inclus',
+    'tr': '%:p ücret dahil',
+    'id': 'Termasuk biaya :p%',
+    'ur': ':p% فیس شامل ہے',
+    'ms': 'Termasuk caj :p%',
+  },
+};

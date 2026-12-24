@@ -33,8 +33,8 @@ Future<void> payForOrder(BuildContext context, Order order) async {
 /// trip-tracking screen). Returns true when paid, false when it failed or
 /// could not start, null when cancelled / still pending.
 Future<bool?> payForBooking(BuildContext context, int apiId) async {
-  final result = await context.read<AppState>().initiatePayment(apiId);
-  if (!context.mounted) return null;
+  final result = await choosePayment(context, apiId);
+  if (result == null || !context.mounted) return null;
 
   if (result.paymentUrl == null) {
     showAppToast(

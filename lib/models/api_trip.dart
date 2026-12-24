@@ -105,6 +105,9 @@ class ApiTrip {
   /// Seriousness deposit % paid online for «الدفع عند الباص» (0 = none).
   final double payAtBusDeposit;
 
+  /// 2026-12-23: the server says «ادفع عند الباص» starts selected.
+  final bool payAtBusDefault;
+
   /// «احجز عبر واتساب» switched on by the admin.
   final bool whatsappBooking;
 
@@ -166,6 +169,7 @@ class ApiTrip {
     this.dayDepartureTimes = const {},
     this.returnTimes = const [],
     this.payAtBusDeposit = 0,
+    this.payAtBusDefault = false,
     this.whatsappBooking = true,
     this.gallery = const [],
     this.cardVideo,
@@ -245,6 +249,7 @@ class ApiTrip {
       },
       returnTimes: (j['return_times'] as List<dynamic>? ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList(),
       payAtBusDeposit: (j['pay_at_bus_deposit'] as num?)?.toDouble() ?? 0,
+      payAtBusDefault: j['pay_at_bus_default'] == true,
       whatsappBooking: j['whatsapp_booking'] != false && j['whatsapp_booking'] != 0,
       gallery: (j['gallery'] as List<dynamic>? ?? []).map((e) => '$e').toList(),
       cardVideo: j['card_video'] as String?,

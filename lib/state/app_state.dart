@@ -53,6 +53,23 @@ class BookingCreateResult {
       this.tripUrl});
 }
 
+/// One way to pay a booking, priced by the server (total includes the fee).
+class PayOption {
+  final String method;
+  final double feePercent;
+  final String total;
+  const PayOption(
+      {required this.method, required this.feePercent, required this.total});
+}
+
+/// Payment methods of one booking, or a display-ready [error].
+class PayOptions {
+  final List<PayOption> items;
+  final String currency;
+  final String? error;
+  const PayOptions({this.items = const [], this.currency = '', this.error});
+}
+
 /// Result of starting a NeoLeap payment — either a hosted payment page URL
 /// to open in [NeoLeapPaymentScreen], or a display-ready error message.
 class PaymentInitiateResult {
@@ -882,15 +899,43 @@ class AppState extends ChangeNotifier {
   /// display-ready error message. Safe to call again for the same booking
   /// (the backend reuses the in-flight/pending payment attempt rather than
   /// double-charging — see `PaymentController::initiate`).
-  Future<PaymentInitiateResult> initiatePayment(int bookingId) async {
+  ///
+  /// [method] is one of the [fetchPayOptions] methods; it sets the surcharge.
+  Future<PaymentInitiateResult> initiatePayment(int bookingId,
+      {required String method}) async {
     try {
       final res =
-          await api.post('/bookings/$bookingId/pay') as Map<String, dynamic>;
+          await api.post('/bookings/$bookingId/pay',
+              {'payment_method': method}) as Map<String, dynamic>;
       return PaymentInitiateResult(paymentUrl: res['payment_url'] as String?);
     } on ApiException catch (e) {
       return PaymentInitiateResult(error: e.message);
     } catch (_) {
       return const PaymentInitiateResult(
+          error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت وحاول مجددًا');
+    }
+  }
+
+  /// Payment methods and totals for a booking (`GET /bookings/{id}/pay/options`).
+  Future<PayOptions> fetchPayOptions(int bookingId) async {
+    try {
+      final res = await api.get('/bookings/$bookingId/pay/options')
+          as Map<String, dynamic>;
+      return PayOptions(
+        currency: '${res['currency'] ?? 'SAR'}',
+        items: [
+          for (final o in res['options'] as List<dynamic>)
+            PayOption(
+              method: '${o['method']}',
+              feePercent: (o['fee_percent'] as num?)?.toDouble() ?? 0,
+              total: '${o['total']}',
+            ),
+        ],
+      );
+    } on ApiException catch (e) {
+      return PayOptions(error: e.message);
+    } catch (_) {
+      return const PayOptions(
           error: 'تعذّر الاتصال بالخادم، تحقق من الإنترنت وحاول مجددًا');
     }
   }

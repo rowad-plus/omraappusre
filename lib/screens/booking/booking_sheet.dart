@@ -119,6 +119,12 @@ class _BookingSheetState extends State<BookingSheet> {
   double _busDeposit = 0;
   bool _waBooking = true;
   bool _payAtBus = false;
+
+  /// 2026-12-23: the customer tapped a payment option (keeps their choice on reload).
+  bool _payMethodTouched = false;
+
+  /// The deposit option is the main one: listed first and preselected.
+  bool _depositFirst = false;
   bool _showNotes = false;
 
   /// Site WhatsApp number (the server sends it back with the booking).
@@ -228,6 +234,9 @@ class _BookingSheetState extends State<BookingSheet> {
           .where((u) => u.isNotEmpty)
           .toList();
       _videos = detail?.videos ?? const [];
+      // 2026-12-23: Saudi trips with a deposit start on «ادفع عند الباص» (same as the website).
+      _depositFirst = detail?.payAtBusDefault ?? false;
+      if (!_payMethodTouched) _payAtBus = _depositFirst;
       if (!_payAtBusAvailable) _payAtBus = false;
       _datesLoading = false;
       if (_privateRoom) Future.microtask(_refreshPrivateRoomQuote);
@@ -461,9 +470,15 @@ class _BookingSheetState extends State<BookingSheet> {
   /// leaves it unpaid (matching how `PaymentController::initiate` is safe
   /// to retry for the same booking).
   Future<void> _startPayment(int bookingId) async {
-    final paymentResult =
-        await context.read<AppState>().initiatePayment(bookingId);
+    final paymentResult = await choosePayment(context, bookingId);
     if (!mounted) return;
+
+    if (paymentResult == null) {
+      // Closed the chooser: the booking exists, tracking offers payment again.
+      setState(() => _submitting = false);
+      _openTracking(bookingId);
+      return;
+    }
 
     if (paymentResult.paymentUrl == null) {
       setState(() => _submitting = false);
@@ -1008,7 +1023,10 @@ class _BookingSheetState extends State<BookingSheet> {
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: InkWell(
-          onTap: () => setState(() => _payAtBus = onBus),
+          onTap: () => setState(() {
+            _payAtBus = onBus;
+            _payMethodTouched = true;
+          }),
           borderRadius: BorderRadius.circular(10),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -1049,17 +1067,21 @@ class _BookingSheetState extends State<BookingSheet> {
     }
 
     final isAr = LocaleState.locale.value.languageCode == 'ar';
+    final nowOption = option(false, FontAwesomeIcons.creditCard,
+        tr('booking.payMethod.now'), tr('booking.payMethod.nowHint'));
+    final onBusOption = option(
+        true,
+        FontAwesomeIcons.bus,
+        tr('booking.payMethod.onBus'),
+        _busDeposit > 0
+            ? tr('booking.payMethod.onBusDepositHint').replaceAll(
+                ':p', NumberFormat('#.##', 'en').format(_busDeposit))
+            : tr('booking.payMethod.onBusHint'));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_payAtBusAvailable) ...[
-        option(false, FontAwesomeIcons.creditCard, tr('booking.payMethod.now'),
-            tr('booking.payMethod.nowHint')),
-        option(true, FontAwesomeIcons.bus, tr('booking.payMethod.onBus'),
-            _busDeposit > 0
-                ? tr('booking.payMethod.onBusDepositHint').replaceAll(':p', NumberFormat('#.##', 'en').format(_busDeposit))
-                : tr('booking.payMethod.onBusHint')),
+        if (_depositFirst) ...[onBusOption, nowOption] else ...[nowOption, onBusOption],
       ] else
-        option(false, FontAwesomeIcons.creditCard, tr('booking.payMethod.now'),
-            tr('booking.payMethod.nowHint')),
+        nowOption,
       // «احجز عبر واتساب» — saves the booking (no online payment) and opens
       // WhatsApp with its details. Sits under «ادفع عند الباص».
       if (_waBooking) ...[

@@ -4,6 +4,23 @@ import 'package:provider/provider.dart';
 import '../core/theme/app_colors.dart';
 import '../screens/booking/neoleap_payment_screen.dart';
 import '../state/app_state.dart';
+import '../widgets/pay_method_sheet.dart';
+
+/// Lets the customer pick the card type (mada has no fee, the others do), then
+/// starts the payment with that method. Returns null when they closed the
+/// sheet without choosing.
+Future<PaymentInitiateResult?> choosePayment(
+    BuildContext context, int bookingId) async {
+  final state = context.read<AppState>();
+  final options = await state.fetchPayOptions(bookingId);
+  if (options.error != null) {
+    return PaymentInitiateResult(error: options.error);
+  }
+  if (!context.mounted) return null;
+  final method = await showPayMethodSheet(context, options);
+  if (method == null) return null;
+  return state.initiatePayment(bookingId, method: method);
+}
 
 /// Opens the payment for a `payment_url` returned by
 /// `POST /bookings/{id}/pay`.
