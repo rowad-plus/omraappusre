@@ -109,9 +109,8 @@ class TripCardUC extends StatelessWidget {
                         ],
                         // Tier shown only by the corner ribbon (VipRibbon).
                         Text(
-                            trip.roomPersons == null
-                                ? tr(trip.title)
-                                : '${tr(trip.title)} ${RoomBadge.label(trip.roomPersons!)}',
+                            RoomBadge.title(tr(trip.title),
+                persons: trip.roomPersons, bedLabel: trip.bedLabel),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(

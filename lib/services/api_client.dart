@@ -26,7 +26,8 @@ class ApiException implements Exception {
 /// still logged in" certainty should check the decoded body actually has
 /// the expected shape, not just rely on a non-2xx status.
 class ApiClient {
-  static const String baseUrl = 'https://omraway.com/api/v1/front';
+  static const String baseUrl =
+      String.fromEnvironment('API_BASE', defaultValue: 'https://omraway.com/api/v1/front');
 
   String? _token;
 

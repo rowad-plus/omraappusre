@@ -16,7 +16,10 @@ import '../../widgets/dial_country_picker.dart';
 /// backed by the real Front OTP API. An unrecognized phone number reveals a
 /// name field in place so the same flow doubles as registration.
 class LoginSheet extends StatefulWidget {
-  const LoginSheet({super.key});
+  /// Already typed elsewhere (the assistant's booking): +966… and the name for a new account.
+  final String? phone;
+  final String? name;
+  const LoginSheet({super.key, this.phone, this.name});
 
   @override
   State<LoginSheet> createState() => _LoginSheetState();
@@ -58,6 +61,17 @@ class _LoginSheetState extends State<LoginSheet> {
     super.initState();
     final detected = dialByIso(CountryState.selected.value?.code);
     if (detected != null) _country = detected;
+    final phone = widget.phone;
+    if (phone != null) {
+      for (final c in kDialCountries) {
+        if (phone.startsWith(c.plusDial)) {
+          _country = c;
+          _phoneCtrl.text = phone.substring(c.plusDial.length);
+          break;
+        }
+      }
+    }
+    _nameCtrl.text = widget.name ?? '';
   }
 
   String get _fullPhone {
@@ -560,14 +574,15 @@ class _LoginSheetState extends State<LoginSheet> {
 /// search tab (2026-11-24), except when [toSearch] is false — logins asked
 /// for in the middle of an action (booking, comment, like, design request…)
 /// keep the user where they were so the action can continue.
-Future<void> openLoginSheet(BuildContext context, {bool toSearch = true}) async {
+Future<void> openLoginSheet(BuildContext context,
+    {bool toSearch = true, String? phone, String? name}) async {
   final wasLoggedIn = context.read<AppState>().isLoggedIn;
   final nav = Navigator.of(context);
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => const LoginSheet(),
+    builder: (_) => LoginSheet(phone: phone, name: name),
   );
   if (!toSearch || wasLoggedIn || !context.mounted) return;
   if (!context.read<AppState>().isLoggedIn) return;

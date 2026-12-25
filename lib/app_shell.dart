@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/umrah/umrah_screen.dart';
 import 'screens/umrah_results/umrah_results_screen.dart';
+import 'screens/assistant/assistant_screen.dart';
 import 'screens/more/bookings_tab.dart';
 import 'screens/transport/transport_screen.dart';
 import 'screens/more/more_screen.dart';
 import 'widgets/bottom_nav_bar.dart';
 import 'data/country_catalog.dart';
+import 'services/assistant_service.dart';
 import 'services/location_service.dart';
 import 'state/country_state.dart';
 import 'state/nav_state.dart';
@@ -40,6 +44,11 @@ class _AppShellState extends State<AppShell> {
 
   void _goToTab(int i) {
     _userPickedTab = true;
+    if (i == 1 && AppBottomNavBar.showsAssistant) {
+      // «رفيق»: a full page over the bar, so the keyboard and the message box have the room
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AssistantScreen()));
+      return;
+    }
     NavState.tab.value = i;
     // صمم عمرتك opens for guests too; the hub's buttons ask for login when
     // they start designing (see design_hub_screen.dart _openForUser).
@@ -66,9 +75,31 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
+  /// Whether the assistant is open for this user, with suggestions for their country and city.
+  bool? _askedLoggedIn;
+  Timer? _assistantTimer;
+  void _onLogin() {
+    if (_appState?.sessionLoading != false || _askedLoggedIn == _appState?.isLoggedIn) return;
+    _askedLoggedIn = _appState?.isLoggedIn;
+    _loadAssistant();
+  }
+
+  void _loadAssistant() {
+    // country and city change together: one request for both
+    _assistantTimer?.cancel();
+    _assistantTimer = Timer(const Duration(milliseconds: 400), () {
+      final app = _appState;
+      if (mounted && app != null && !app.sessionLoading) AssistantService.refresh(app);
+    });
+  }
+
   @override
   void dispose() {
+    _assistantTimer?.cancel();
     _appState?.removeListener(_maybeAskOfficeChecks);
+    _appState?.removeListener(_onLogin);
+    CountryState.selected.removeListener(_loadAssistant);
+    CountryState.selectedCityId.removeListener(_loadAssistant);
     super.dispose();
   }
 
@@ -77,6 +108,10 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     _appState = context.read<AppState>()..addListener(_maybeAskOfficeChecks);
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAskOfficeChecks());
+    _appState!.addListener(_onLogin);
+    CountryState.selected.addListener(_loadAssistant);
+    CountryState.selectedCityId.addListener(_loadAssistant);
+    _onLogin();
     NavState.tab.value = 0;
     // AppShell is re-created (via a locale-keyed `home:` in main.dart) on
     // every language switch, but CountryState itself is app-lifetime static

@@ -22,6 +22,18 @@ class RoomOption {
   const RoomOption(this.persons, this.price);
 }
 
+/// 2026-12-25: Egypt trips are sold per person by room type (6 … 1 beds).
+class BedOption {
+  final int beds;
+
+  /// "<amount> <currency>" for ONE person.
+  final String price;
+
+  /// «سعر الفرد في غرفة 3 أسرّة», written by the server in the app's language.
+  final String label;
+  const BedOption(this.beds, this.price, this.label);
+}
+
 /// Generic trip/program shown on cards and the detail page.
 /// Mirrors the `data` object passed into `openDetail()` in rehlaty.html.
 class Trip {
@@ -75,12 +87,29 @@ class Trip {
   /// Saudi «باصات ذهاب / عودة» (2026-11-24): 'go' | 'return', priced at the office's one-way price.
   final String? oneWayLeg;
 
+  /// Bus times («13:00») the office set; empty = not set (2026-12-25).
+  final List<String> departureTimes;
+  final List<String> returnTimes;
+
   /// Private rooms the company priced (from the API's room_options).
   final List<RoomOption> roomOptions;
 
   /// Set on a private-room card: the room size; booking opens with that many
   /// people and «غرفة خاصة» ticked (the customer can still change both).
   final int? roomPersons;
+
+  /// Room types priced per person (empty = not sold by room type), the card's own type and its text.
+  final List<BedOption> bedOptions;
+  final int? beds;
+  String? get bedLabel {
+    for (final o in bedOptions) {
+      if (o.beds == beds) return o.label;
+    }
+    return null;
+  }
+
+  /// Bus seats: 'am' day bus | 'pm' evening bus; null = the office has one bus.
+  final String? legPart;
 
   const Trip({
     this.apiId,
@@ -115,12 +144,22 @@ class Trip {
     this.departureCityId,
     this.nearYou,
     this.oneWayLeg,
+    this.departureTimes = const [],
+    this.returnTimes = const [],
     this.roomOptions = const [],
     this.roomPersons,
+    this.bedOptions = const [],
+    this.beds,
+    this.legPart,
   });
 
   /// The same trip as a private-room card for [r].
-  Trip withRoom(RoomOption r) => Trip(
+  Trip withRoom(RoomOption r) => _card(r.price, roomPersons: r.persons, beds: beds);
+
+  /// The same trip as the card of room type [o].
+  Trip withBeds(BedOption o) => _card(o.price, roomPersons: roomPersons, beds: o.beds);
+
+  Trip _card(String price, {int? roomPersons, int? beds}) => Trip(
         apiId: apiId,
         title: title,
         emoji: emoji,
@@ -133,7 +172,7 @@ class Trip {
         type: type,
         days: days,
         travelers: travelers,
-        price: r.price,
+        price: price,
         date: date,
         provider: provider,
         providerLogo: providerLogo,
@@ -153,8 +192,13 @@ class Trip {
         departureCityId: departureCityId,
         nearYou: nearYou,
         oneWayLeg: oneWayLeg,
+        departureTimes: departureTimes,
+        returnTimes: returnTimes,
         roomOptions: roomOptions,
-        roomPersons: r.persons,
+        roomPersons: roomPersons,
+        bedOptions: bedOptions,
+        beds: beds,
+        legPart: legPart,
       );
 }
 
@@ -166,5 +210,8 @@ List<Trip> expandRoomCards(Iterable<Trip> trips) {
     for (final t in list)
       if (t.roomPersons == null && t.oneWayLeg == null)
         for (final r in t.roomOptions) t.withRoom(r),
+    for (final t in list)
+      for (final o in t.bedOptions)
+        if (o.beds != t.beds) t.withBeds(o),
   ];
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../core/bus_times.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/trip_tier_style.dart';
 import '../../l10n/translations.dart';
@@ -10,6 +11,8 @@ import '../../models/api_trip.dart';
 import '../../models/trip.dart';
 import '../../state/app_state.dart';
 import '../../state/locale_state.dart';
+import '../../widgets/bed_type_picker.dart';
+import '../../widgets/room_badge.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/h_scroll_auto.dart';
 import '../../widgets/trip_card_parts.dart';
@@ -103,6 +106,10 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
   bool _compared = false;
   int _selectedDate = 0;
   ApiTrip? _detail;
+
+  /// Opened for a bus seat only: nothing about a hotel, a stay or its program may show.
+  bool get _seat => widget.trip.oneWayLeg != null;
+  bool get _ar => LocaleState.locale.value.languageCode == 'ar';
   bool _loadingDetail = false;
 
   @override
@@ -110,7 +117,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     super.initState();
     if (widget.trip.apiId != null) {
       _loadingDetail = true;
-      context.read<AppState>().fetchTripDetail(widget.trip.apiId!, leg: widget.trip.oneWayLeg).then((d) {
+      context.read<AppState>().fetchTripDetail(widget.trip.apiId!, leg: widget.trip.oneWayLeg, part: widget.trip.legPart).then((d) {
         if (!mounted) return;
         setState(() {
           _detail = d;
@@ -285,7 +292,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                           videos: _detail!.videos,
                           poster: (_detail?.images ?? const []).isNotEmpty ? _detail!.images!.first : null),
                     ),
-                  if ((_detail?.hotels ?? const []).isNotEmpty)
+                  if (!_seat && (_detail?.hotels ?? const []).isNotEmpty)
                     _section(
                       icon: FontAwesomeIcons.hotel,
                       title: tr('trip.detail.section_hotels'),
@@ -293,6 +300,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                         for (final h in _detail!.hotels) _hotelCard(h),
                       ]),
                     ),
+                  if (!_seat)
                   _section(
                     icon: FontAwesomeIcons.solidStar,
                     title: tr('trip.detail.section_features'),
@@ -330,13 +338,20 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                     child: Column(children: [
                       // Without a hotel name the model falls back to the
                       // company name — don't present that as the hotel.
-                      if (t.hotel.isNotEmpty && t.hotel != t.provider)
+                      if (!_seat && t.hotel.isNotEmpty && t.hotel != t.provider)
                         _infoRow(FontAwesomeIcons.solidBuilding,
                             tr('trip.detail.label_hotel'), tr(t.hotel)),
                       _infoRow(FontAwesomeIcons.locationDot,
                           tr('trip.detail.label_location'), tr(t.dest)),
                       _infoRow(FontAwesomeIcons.solidCalendar,
                           tr('trip.detail.label_trip_date'), tr(t.date)),
+                      if (_goTimes.isNotEmpty)
+                        _infoRow(FontAwesomeIcons.bus,
+                            tr('trip.card.departs'), _goTimes),
+                      if (_backTimes.isNotEmpty)
+                        _infoRow(FontAwesomeIcons.clockRotateLeft,
+                            tr('trip.card.back_makkah'), _backTimes),
+                      if (!_seat)
                       _infoRow(FontAwesomeIcons.solidClock,
                           tr('trip.detail.label_duration'),
                           '${t.days} ${tr('trip.days.unit')}'),
@@ -359,7 +374,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                     sample: _usingSampleDates,
                     child: _loadingDetail ? _miniLoader() : _buildDatesScroll(),
                   ),
-                  if (!_usingSampleProgram)
+                  if (!_seat && !_usingSampleProgram)
                   _section(
                     icon: FontAwesomeIcons.solidMap,
                     title: tr('trip.detail.section_itinerary'),
@@ -371,7 +386,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                           ]),
                   ),
                   // 2026-12-01: one-way prices are the last thing on the page.
-                  if (_detail?.priceGoOnly != null || _detail?.priceReturnOnly != null)
+                  if (!_seat && (_detail?.priceGoOnly != null || _detail?.priceReturnOnly != null))
                     _section(
                       icon: FontAwesomeIcons.bus,
                       title: tr('trip.detail.one_way_title'),
@@ -691,10 +706,13 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
   /// hotel, then quick-fact tiles (duration, type, date, hotel stars).
   Widget _buildTitleBlock(Trip t) {
     final facts = <(FaIconData, String, String)>[
-      (FontAwesomeIcons.solidClock, tr('trip.detail.days_short'), '${tr(t.days)} ${tr('trip.days.unit')}'),
+      if (_seat)
+        (FontAwesomeIcons.bus, _ar ? 'مقعد باص' : 'Bus seat', _ar ? 'بدون فندق' : 'No hotel')
+      else
+        (FontAwesomeIcons.solidClock, tr('trip.detail.days_short'), '${tr(t.days)} ${tr('trip.days.unit')}'),
       (FontAwesomeIcons.users, tr('trip.detail.type_short'), tr(t.type)),
       (FontAwesomeIcons.solidCalendar, tr('trip.detail.label_trip_date'), tr(t.date)),
-      if (t.stars.trim().isNotEmpty)
+      if (!_seat && t.stars.trim().isNotEmpty)
         (FontAwesomeIcons.hotel, tr('trip.detail.stars_short'), t.stars),
     ];
     return Transform.translate(
@@ -706,13 +724,13 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(tr(t.title),
+            Text(RoomBadge.title(tr(t.title), bedLabel: t.bedLabel),
                 style: const TextStyle(
                     fontSize: 19,
                     height: 1.35,
                     fontWeight: FontWeight.w900,
                     color: AppColors.text)),
-            if (t.hotel.isNotEmpty && t.hotel != t.provider) ...[
+            if (!_seat && t.hotel.isNotEmpty && t.hotel != t.provider) ...[
               const SizedBox(height: 6),
               Row(children: [
                 const FaIcon(FontAwesomeIcons.solidBuilding,
@@ -733,9 +751,61 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                 Expanded(child: _factTile(facts[i].$1, facts[i].$2, facts[i].$3)),
               ],
             ]),
+            if (_detail?.seasonPrices.isNotEmpty ?? false) ...[
+              const SizedBox(height: 14),
+              _seasonPrices(_detail!),
+            ],
+            if (t.bedOptions.length > 1) ...[
+              const SizedBox(height: 14),
+              BedTypePicker(
+                options: t.bedOptions,
+                selected: t.beds,
+                onPick: (o) => Navigator.of(context).pushReplacement(MaterialPageRoute(
+                    builder: (_) => TripDetailScreen(
+                        trip: t.withBeds(o), initialDate: widget.initialDate))),
+              ),
+            ],
           ],
         ),
       ),
+    );
+  }
+
+  /// Bus times: from the card, else from the loaded trip record.
+  String _busTimes(List<String> Function(Trip) of) {
+    var l = of(widget.trip);
+    if (l.isEmpty && _detail != null && widget.trip.oneWayLeg == null) {
+      l = of(_detail!.toTrip());
+    }
+    return BusTimes.label(l,
+        ar: LocaleState.locale.value.languageCode == 'ar');
+  }
+
+  String get _goTimes => _busTimes((t) => t.departureTimes);
+  String get _backTimes => _busTimes((t) => t.returnTimes);
+
+  /// 2026-12-25: the office's Ramadan prices, one line per period.
+  Widget _seasonPrices(ApiTrip d) {
+    final ar = LocaleState.locale.value.languageCode == 'ar';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFBF6E9),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE8DCC0)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(ar ? 'أسعار موسم رمضان' : 'Ramadan season prices',
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.text)),
+        for (final s in d.seasonPrices)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+                '${ar ? s.label : '${s.from} – ${s.to}'}: ${s.price.toStringAsFixed(0)} ${d.currency} ${ar ? 'للفرد' : 'per person'}',
+                style: const TextStyle(fontSize: 13, height: 1.5, color: AppColors.text)),
+          ),
+      ]),
     );
   }
 
@@ -1051,7 +1121,10 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr('trip.detail.price_from'),
+                Text(
+                    t.roomPersons != null
+                        ? (_ar ? 'سعر الغرفة كاملة' : 'Whole room price')
+                        : tr('trip.detail.price_from'),
                     style: const TextStyle(fontSize: 11, color: AppColors.muted)),
                 FittedBox(
                   fit: BoxFit.scaleDown,

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../core/theme/app_colors.dart';
 import '../l10n/translations.dart';
+import '../services/assistant_service.dart';
+import '../state/locale_state.dart';
 
 class BottomNavItemData {
   final FaIconData icon;
@@ -16,13 +18,20 @@ class BottomNavItemData {
 /// A search button sits in the middle; it opens the search tab via
 /// [onSearchTap] and is highlighted while [searchActive].
 class AppBottomNavBar extends StatelessWidget {
+  /// «رفيق» takes the place of «حجوزاتي» (then first in «المزيد») wherever the assistant is open.
+  static bool get showsAssistant =>
+      AssistantService.start.value != null && LocaleState.locale.value.languageCode == 'ar';
+
   static List<BottomNavItemData> get items => [
         BottomNavItemData(
             icon: FontAwesomeIcons.kaaba,
             label: tr('nav.home'),
             accent: AppColors.green),
-        BottomNavItemData(
-            icon: FontAwesomeIcons.solidCalendarCheck, label: tr('orders.title')),
+        if (showsAssistant)
+          const BottomNavItemData(icon: FontAwesomeIcons.solidCommentDots, label: 'رفيق')
+        else
+          BottomNavItemData(
+              icon: FontAwesomeIcons.solidCalendarCheck, label: tr('orders.title')),
         BottomNavItemData(
             icon: FontAwesomeIcons.bus, label: tr('nav.transport')),
         BottomNavItemData(
@@ -165,7 +174,10 @@ class AppBottomNavBar extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+      valueListenable: AssistantService.start, builder: (context, _, __) => _bar(context));
+
+  Widget _bar(BuildContext context) {
     final inset = bottomInset(context);
     return SizedBox(
       height: totalHeight(context),

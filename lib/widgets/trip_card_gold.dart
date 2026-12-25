@@ -1,9 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../core/bus_times.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/trip_tier_style.dart';
 import '../l10n/translations.dart';
+import '../state/locale_state.dart';
 import '../models/trip.dart';
 import 'card_media.dart';
 import 'room_badge.dart';
@@ -45,6 +47,7 @@ class TripCardGold extends StatelessWidget {
     final currency = code ?? currencyRaw;
     final amount = _groupThousands(amountRaw);
 
+    final ar = LocaleState.locale.value.languageCode == 'ar';
     final date = DateTime.tryParse(trip.date);
     final dateLabel = date == null
         ? (trip.date.isEmpty ? null : tr(trip.date))
@@ -138,9 +141,8 @@ class TripCardGold extends StatelessWidget {
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(
                       child: Text(
-                          trip.roomPersons == null
-                              ? tr(trip.title)
-                              : '${tr(trip.title)} ${RoomBadge.label(trip.roomPersons!)}',
+                          RoomBadge.title(tr(trip.title),
+              persons: trip.roomPersons, bedLabel: trip.bedLabel),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -169,6 +171,16 @@ class TripCardGold extends StatelessWidget {
                             FontAwesomeIcons.bus,
                             tr('trip.card.bus_seats')
                                 .replaceAll(':n', trip.busType!),
+                            accent),
+                      if (trip.departureTimes.isNotEmpty)
+                        _meta(
+                            FontAwesomeIcons.clock,
+                            '${tr('trip.card.departs')} ${BusTimes.label(trip.departureTimes, ar: ar)}',
+                            accent),
+                      if (trip.returnTimes.isNotEmpty)
+                        _meta(
+                            FontAwesomeIcons.clockRotateLeft,
+                            '${tr('trip.card.back_makkah')} ${BusTimes.label(trip.returnTimes, ar: ar)}',
                             accent),
                       if (trip.provider.isNotEmpty)
                         _meta(FontAwesomeIcons.solidBuilding, tr(trip.provider),

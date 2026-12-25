@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:intl/intl.dart' show NumberFormat;
+import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/bus_times.dart';
 import '../../core/theme/app_colors.dart';
 import '../../l10n/translations.dart';
 import '../../utils/ramadan_season.dart';
@@ -19,6 +20,8 @@ import '../../services/payment_launcher.dart';
 import '../auth/login_sheet.dart';
 import 'trip_tracking_screen.dart';
 import '../../widgets/instant_date_picker.dart';
+import '../../widgets/bed_type_picker.dart';
+import '../../widgets/room_badge.dart';
 import '../../widgets/trip_media_grid.dart';
 
 const _monthShort = [
@@ -135,7 +138,89 @@ class _BookingSheetState extends State<BookingSheet> {
   /// Children counter only outside Saudi Arabia.
   bool get _showChildren =>
       CountryState.selected.value?.code.toUpperCase() != 'SA';
-  bool get _privateRoomOffered => _personsCount > 1 || _singleRoomPrice != null;
+  // 2026-12-25: a bus seat has no room; a trip sold by room type has the type list instead.
+  bool get _privateRoomOffered =>
+      widget.trip.oneWayLeg == null &&
+      _bedOptions.isEmpty &&
+      (_personsCount > 1 || _singleRoomPrice != null);
+
+  /// Room types (price per person) and the chosen one; starts with the card's type.
+  late List<BedOption> _bedOptions = widget.trip.bedOptions;
+  late int? _beds = widget.trip.beds;
+  BedOption? get _bed {
+    for (final o in _bedOptions) {
+      if (o.beds == _beds) return o;
+    }
+    return _bedOptions.isEmpty ? null : _bedOptions.first;
+  }
+
+  /// The trip as the server knows it: its normal price and its Ramadan periods.
+  ApiTrip? _detail;
+  String? get _day => _selectedDate?.departureDate;
+  SeasonPrice? get _season => _bed == null ? _detail?.seasonOn(_day) : null;
+
+  /// "<amount> <currency>" for one person in the chosen room type / bus seat, on the chosen day.
+  String get _priceText {
+    if (_bed != null) return _bed!.price;
+    final d = _detail;
+    // A card opened from a Ramadan day carries that day's price; the chosen day decides here.
+    if (d == null || d.seasonPrices.isEmpty) return widget.trip.price;
+    return '${NumberFormat('#,##0', 'en').format(_season?.price ?? d.price)} ${d.currency}';
+  }
+
+  void _pickDate(ApiTripDate? d) {
+    setState(() => _selectedDate = d);
+    if (_privateRoomApplies && (_detail?.seasonPrices.isNotEmpty ?? false)) _refreshPrivateRoomQuote();
+  }
+
+  /// Total on screen, sent with the booking (the server refuses a Ramadan price the customer did not see).
+  num? get _shownTotal {
+    if (_privateRoomApplies) return _privateRoomTotal == null ? null : _privateRoomTotal! + _extraRoomsCost;
+    final p = double.tryParse(_priceText.replaceAll(RegExp(r'[^0-9.]'), ''));
+    return p == null ? null : p * _personsCount + _extraRoomsCost;
+  }
+
+  /// Round-trip seats: the bus back from Makkah, "2027-01-09 21:00".
+  List<int> _backDays = const [];
+  List<String> _backTimes = const [];
+  String? _returnSlot;
+  bool get _needsReturn =>
+      widget.trip.oneWayLeg == 'round' && _backDays.isNotEmpty && _backTimes.isNotEmpty;
+
+  static String _iso(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Buses back in the 30 days after the chosen departure (never before the pilgrim's own bus).
+  List<String> get _returnSlots {
+    final go = DateTime.tryParse(_selectedDate?.departureDate ?? '');
+    if (!_needsReturn || go == null) return const [];
+    final times = [..._backTimes]..sort();
+    final leaves = '${_iso(go)} ${widget.trip.departureTimes.isEmpty ? '00:00' : widget.trip.departureTimes.first}';
+    return [
+      for (var i = 0; i <= 30; i++)
+        if (_backDays.contains(DateTime(go.year, go.month, go.day + i).weekday % 7))
+          for (final t in times)
+            if ('${_iso(DateTime(go.year, go.month, go.day + i))} $t'.compareTo(leaves) > 0)
+              '${_iso(DateTime(go.year, go.month, go.day + i))} $t',
+    ];
+  }
+
+  String? get _chosenReturn => _returnSlots.contains(_returnSlot) ? _returnSlot : null;
+
+  /// Before the price on the small trip card: the days, or the bus time of a seat.
+  String get _cardLead {
+    final t = widget.trip;
+    if (t.oneWayLeg == null) return '${tr(t.days)} ${tr('trip.days.unit')} · ';
+    final times = t.oneWayLeg == 'return' ? t.returnTimes : t.departureTimes;
+    return times.isEmpty
+        ? ''
+        : '${BusTimes.label(times, ar: LocaleState.locale.value.languageCode == 'ar')} · ';
+  }
+
+  String _slotText(String s) {
+    final lang = LocaleState.locale.value.languageCode;
+    return '${DateFormat('EEEE d MMMM', lang).format(DateTime.parse(s.substring(0, 10)))} · ${BusTimes.label([s.substring(11)], ar: lang == 'ar')}';
+  }
   bool get _privateRoomApplies => _privateRoom && _privateRoomOffered;
 
   void _onPersonsChanged() {
@@ -168,6 +253,7 @@ class _BookingSheetState extends State<BookingSheet> {
           privateRoom: true,
           rooms: _personsCount > 1 ? _rooms : null,
           leg: widget.trip.oneWayLeg,
+          date: _day,
         );
     if (!mounted || seq != _quoteSeq) return;
     setState(() {
@@ -209,8 +295,10 @@ class _BookingSheetState extends State<BookingSheet> {
     final state = context.read<AppState>();
     // One silent retry — a dropped request on mobile data shouldn't leave
     // the customer without dates.
-    var detail = await state.fetchTripDetail(tripId, leg: widget.trip.oneWayLeg);
-    detail ??= await state.fetchTripDetail(tripId, leg: widget.trip.oneWayLeg);
+    var detail = await state.fetchTripDetail(tripId,
+        leg: widget.trip.oneWayLeg, part: widget.trip.legPart);
+    detail ??= await state.fetchTripDetail(tripId,
+        leg: widget.trip.oneWayLeg, part: widget.trip.legPart);
     if (!mounted) return;
     setState(() {
       _dates = detail?.dates ?? [];
@@ -225,6 +313,13 @@ class _BookingSheetState extends State<BookingSheet> {
       _datesAreComputed = detail?.datesAreComputed ?? false;
       _extraRoomPrice =
           (detail?.extraRoomPrice ?? 0) > 0 ? detail!.extraRoomPrice : null;
+      if (detail != null) {
+        _detail = detail;
+        _bedOptions = detail.bedCards;
+        if (!_bedOptions.any((o) => o.beds == _beds)) _beds = detail.ownBeds;
+        _backDays = detail.returnChoiceDays;
+        _backTimes = detail.returnChoiceTimes;
+      }
       _singleRoomPrice =
           (detail?.privateRoomPrice ?? 0) > 0 ? detail!.privateRoomPrice : null;
       _payAtBusAvailable = detail?.payAtBus ?? false;
@@ -242,7 +337,7 @@ class _BookingSheetState extends State<BookingSheet> {
       if (_privateRoom) Future.microtask(_refreshPrivateRoomQuote);
       if (_dates.length == 1) {
         _selectedDate = _dates.first;
-      } else if (widget.initialDate != null) {
+      } else if (widget.initialDate != null && _selectedDate == null) {
         for (final d in _dates) {
           if (d.departureDate == widget.initialDate) {
             _selectedDate = d;
@@ -291,6 +386,14 @@ class _BookingSheetState extends State<BookingSheet> {
       showAppToast(context, '⚠️ ${tr('booking.validation.selectDate')}');
       return;
     }
+    if (_needsReturn && _chosenReturn == null) {
+      showAppToast(
+          context,
+          LocaleState.locale.value.languageCode == 'ar'
+              ? '⚠️ اختر موعد العودة من مكة'
+              : '⚠️ Choose your bus back from Makkah');
+      return;
+    }
     if (!_contactValid) {
       final isAr = LocaleState.locale.value.languageCode == 'ar';
       final msg = _nameCtrl.text.trim().isEmpty
@@ -337,6 +440,10 @@ class _BookingSheetState extends State<BookingSheet> {
           payAtBus: _payAtBusAvailable && _payAtBus,
           viaWhatsapp: viaWhatsapp,
           leg: widget.trip.oneWayLeg,
+          part: widget.trip.legPart,
+          returnSlot: _chosenReturn,
+          beds: _bed?.beds,
+          shownTotal: _shownTotal,
         );
     if (!mounted) return;
     if (result.unauthorized) {
@@ -352,6 +459,7 @@ class _BookingSheetState extends State<BookingSheet> {
         _submitting = false;
         _error = result.error;
       });
+      if (_season != null) _loadDates(); // the office may have changed this day's price meanwhile
       return;
     }
 
@@ -407,7 +515,10 @@ class _BookingSheetState extends State<BookingSheet> {
     final lines = <String>[
       '🕋 ${isAr ? 'طلب حجز عمرة' : 'Umrah booking request'}${result.ref != null ? ' — ${result.ref}' : ''}',
       '${isAr ? 'الرحلة: ' : 'Trip: '}${widget.trip.title}',
-      '${isAr ? 'تاريخ الانطلاق: ' : 'Departure: '}$dateText',
+      if (_bed != null) '🛏️ ${_bed!.label}',
+      '${isAr ? 'تاريخ الانطلاق: ' : 'Departure: '}$dateText${widget.trip.legPart != null && widget.trip.departureTimes.isNotEmpty ? ' · ${BusTimes.label(widget.trip.departureTimes, ar: isAr)}' : ''}',
+      if (_chosenReturn != null)
+        '${isAr ? 'العودة من مكة: ' : 'Back from Makkah: '}${_slotText(_chosenReturn!)}',
     ];
     var p = '${isAr ? 'عدد الأفراد: ' : 'Persons: '}$_personsCount';
     if (_privateRoomApplies) {
@@ -539,6 +650,20 @@ class _BookingSheetState extends State<BookingSheet> {
                       child: _personalInfoRows(app),
                     ),
                     const SizedBox(height: 14),
+                    if (_bedOptions.length > 1) ...[
+                      _sectionCard(
+                        icon: FontAwesomeIcons.bed,
+                        title: LocaleState.locale.value.languageCode == 'ar'
+                            ? 'نوع الغرفة'
+                            : 'Room type',
+                        child: BedTypePicker(
+                          options: _bedOptions,
+                          selected: _bed?.beds,
+                          onPick: (o) => setState(() => _beds = o.beds),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                     _sectionCard(
                       icon: FontAwesomeIcons.users,
                       title: tr('booking.step.travelers'),
@@ -595,10 +720,25 @@ class _BookingSheetState extends State<BookingSheet> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _dateSection(),
-                          if (_showRamadanNotice) _ramadanNotice(),
+                          if (_season != null)
+                            _ramadanNotice(LocaleState.locale.value.languageCode == 'ar'
+                                ? 'السعر المعروض هو سعر هذا اليوم في موسم رمضان.'
+                                : 'The price shown is this day’s Ramadan season price.')
+                          else if (_showRamadanNotice)
+                            _ramadanNotice(),
                         ],
                       ),
                     ),
+                    if (_needsReturn) ...[
+                      const SizedBox(height: 14),
+                      _sectionCard(
+                        icon: FontAwesomeIcons.rotateLeft,
+                        title: LocaleState.locale.value.languageCode == 'ar'
+                            ? 'موعد العودة من مكة'
+                            : 'Bus back from Makkah',
+                        child: _returnSection(),
+                      ),
+                    ],
                     // 2026-12-04 redesign: notes collapsed behind a link.
                     if (_showNotes) ...[
                       const SizedBox(height: 14),
@@ -801,7 +941,7 @@ class _BookingSheetState extends State<BookingSheet> {
         cur.trim().endsWith('ريال');
   }
 
-  Widget _ramadanNotice() => Container(
+  Widget _ramadanNotice([String? text]) => Container(
         margin: const EdgeInsets.only(top: 10),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
@@ -817,7 +957,7 @@ class _BookingSheetState extends State<BookingSheet> {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(tr('booking.dateRoom.ramadanNotice'),
+            child: Text(text ?? tr('booking.dateRoom.ramadanNotice'),
                 style: const TextStyle(
                     fontSize: 13,
                     height: 1.6,
@@ -861,6 +1001,43 @@ class _BookingSheetState extends State<BookingSheet> {
     return Column(children: [for (final d in _dates) _dateOption(d)]);
   }
 
+  Widget _returnSection() {
+    final isAr = LocaleState.locale.value.languageCode == 'ar';
+    final slots = _returnSlots;
+    if (_selectedDate == null || slots.isEmpty) {
+      return Text(
+          _selectedDate == null
+              ? (isAr ? 'اختر تاريخ الذهاب أولًا.' : 'Choose your departure date first.')
+              : (isAr
+                  ? 'لا يوجد باص عودة خلال 30 يومًا من هذا التاريخ، اختر تاريخًا آخر.'
+                  : 'No bus back within 30 days of this date, choose another one.'),
+          style: const TextStyle(fontSize: 12.5, color: AppColors.muted));
+    }
+    return DropdownButtonFormField<String>(
+      key: ValueKey('return-${_selectedDate!.departureDate}'),
+      initialValue: _chosenReturn,
+      isExpanded: true,
+      hint: Text(isAr ? 'اختر موعد العودة' : 'Choose a bus',
+          style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+      decoration: InputDecoration(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: AppColors.border, width: 1.5)),
+      ),
+      items: [
+        for (final s in slots)
+          DropdownMenuItem(
+              value: s,
+              child: Text(_slotText(s),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text))),
+      ],
+      onChanged: (v) => setState(() => _returnSlot = v),
+    );
+  }
+
   Widget _computedDatePicker() {
     final validDates = _dates
         .map((d) => DateTime.tryParse(d.departureDate))
@@ -889,8 +1066,7 @@ class _BookingSheetState extends State<BookingSheet> {
         if (picked == null) return;
         final iso =
             '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-        setState(
-            () => _selectedDate = ApiTripDate(id: iso, departureDate: iso));
+        _pickDate(ApiTripDate(id: iso, departureDate: iso));
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -922,7 +1098,7 @@ class _BookingSheetState extends State<BookingSheet> {
     final selected = interactive ? _selectedDate?.id == d.id : true;
     return GestureDetector(
       onTap: interactive
-          ? () => setState(() => _selectedDate = selected ? null : d)
+          ? () => _pickDate(selected ? null : d)
           : null,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -1004,10 +1180,10 @@ class _BookingSheetState extends State<BookingSheet> {
   /// The summary card's total as text ("" while the private quote loads).
   String _totalText() {
     final unitPrice =
-        double.tryParse(widget.trip.price.replaceAll(RegExp(r'[^0-9.]'), '')) ??
+        double.tryParse(_priceText.replaceAll(RegExp(r'[^0-9.]'), '')) ??
             0;
     final currency =
-        widget.trip.price.replaceAll(RegExp(r'[0-9.,]'), '').trim();
+        _priceText.replaceAll(RegExp(r'[0-9.,]'), '').trim();
     if (_privateRoomApplies && _privateRoomTotal == null) return '';
     final total =
         (_privateRoomApplies ? _privateRoomTotal! : unitPrice * _personsCount) +
@@ -1159,7 +1335,7 @@ class _BookingSheetState extends State<BookingSheet> {
           child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t.title,
+                Text(RoomBadge.title(t.title, bedLabel: _bed?.label),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -1168,7 +1344,7 @@ class _BookingSheetState extends State<BookingSheet> {
                         color: AppColors.text)),
                 const SizedBox(height: 4),
                 Text(
-                    '${tr(t.days)} ${tr('trip.days.unit')} · ${t.price} ${LocaleState.locale.value.languageCode == 'ar' ? 'للفرد' : '/ person'}',
+                    '$_cardLead$_priceText ${LocaleState.locale.value.languageCode == 'ar' ? 'للفرد' : '/ person'}',
                     style: const TextStyle(
                         fontSize: 12, color: AppColors.muted)),
               ]),
@@ -1190,11 +1366,11 @@ class _BookingSheetState extends State<BookingSheet> {
   /// same rule as the server. Private room: the server's quoted family price.
   Widget _priceSummaryCard() {
     final unitPrice =
-        double.tryParse(widget.trip.price.replaceAll(RegExp(r'[^0-9.]'), '')) ??
+        double.tryParse(_priceText.replaceAll(RegExp(r'[^0-9.]'), '')) ??
             0;
     // Keep the spaces inside the currency name ("ريال سعودي", "Saudi Riyal (SAR)").
     final currency =
-        widget.trip.price.replaceAll(RegExp(r'[0-9.,]'), '').trim();
+        _priceText.replaceAll(RegExp(r'[0-9.,]'), '').trim();
     final usePrivate = _privateRoomApplies && _privateRoomTotal != null;
     final total =
         (usePrivate ? _privateRoomTotal! : unitPrice * _personsCount) +

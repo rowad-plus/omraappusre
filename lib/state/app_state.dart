@@ -279,7 +279,8 @@ class AppState extends ChangeNotifier {
       String? leg}) async {
     try {
       final res = await api.get('/umrah-trips', {
-        if (leg != null) 'leg': leg,
+        // parts: one entry for the day bus and one for the evening bus (2026-12-25)
+        if (leg != null) ...{'leg': leg, 'parts': 1},
         if (countryCode != null) 'country_code': countryCode,
         if (type != null) 'trip_type': type,
         if (companyId != null) 'company_id': companyId,
@@ -349,9 +350,9 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<ApiTrip?> fetchTripDetail(int id, {String? leg}) async {
+  Future<ApiTrip?> fetchTripDetail(int id, {String? leg, String? part}) async {
     try {
-      final res = await api.get('/umrah-trips/$id', leg == null ? null : {'leg': leg}) as Map<String, dynamic>;
+      final res = await api.get('/umrah-trips/$id', leg == null ? null : {'leg': leg, if (part != null) 'part': part}) as Map<String, dynamic>;
       return ApiTrip.fromJson(res);
     } catch (_) {
       return null;
@@ -829,10 +830,18 @@ class AppState extends ChangeNotifier {
     bool payAtBus = false,
     bool viaWhatsapp = false,
     String? leg,
+    String? part,
+    String? returnSlot,
+    int? beds,
+    num? shownTotal,
   }) async {
     try {
       final res = await api.post('/bookings', {
+        if (shownTotal != null) 'shown_total': shownTotal,
         if (leg != null) 'leg': leg,
+        if (leg != null && part != null) 'part': part,
+        if (leg != null && returnSlot != null) 'return_slot': returnSlot,
+        if (beds != null) 'beds': beds,
         if (payAtBus) 'pay_method': 'on_bus',
         if (viaWhatsapp) 'via_whatsapp': true,
         if (extraRooms > 0) 'extra_rooms': extraRooms,
@@ -967,9 +976,11 @@ class AppState extends ChangeNotifier {
     bool privateRoom = false,
     int? rooms,
     String? leg,
+    String? date,
   }) async {
     try {
       final res = await api.get('/umrah-trips/$tripId/booking-quote', {
+        if (date != null) 'date': date, // the day decides the Ramadan price
         if (leg != null) 'leg': leg,
         'persons_count': personsCount,
         'country_code': countryCode,

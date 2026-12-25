@@ -11,10 +11,12 @@ import 'trip_video_player.dart';
 class TripMediaGrid extends StatelessWidget {
   final List<String> images;
   final List<String> videos;
+  /// Small copies of [images] for the tiles; the viewer opens the full ones.
+  final List<String>? thumbs;
   /// Optional trip photo shown dimmed behind each video tile.
   final String? poster;
   const TripMediaGrid(
-      {super.key, required this.images, required this.videos, this.poster});
+      {super.key, required this.images, required this.videos, this.poster, this.thumbs});
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +25,7 @@ class TripMediaGrid extends StatelessWidget {
         _tile(
           context,
           child: CachedNetworkImage(
-            imageUrl: images[i],
+            imageUrl: thumbs?[i] ?? images[i],
             fit: BoxFit.cover,
             memCacheWidth: 360,
             placeholder: (_, __) => Container(color: AppColors.bg),
@@ -135,7 +137,7 @@ class _ImageViewerState extends State<_ImageViewer> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text('${_index + 1} / ${widget.images.length}',
+        title: Text('${_index + 1} / ${widget.images.length}', textDirection: TextDirection.ltr,
             style: const TextStyle(fontSize: 14)),
       ),
       body: PageView.builder(

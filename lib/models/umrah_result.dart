@@ -44,6 +44,16 @@ class UmrahResult {
   final Map<int, double> roomOptions;
   final int? roomPersons;
 
+  /// Room types priced per person (2026-12-25) and the type of this card.
+  final List<BedOption> bedOptions;
+  final int? beds;
+  String? get bedLabel {
+    for (final o in bedOptions) {
+      if (o.beds == beds) return o.label;
+    }
+    return null;
+  }
+
   /// Ticket card (2026-12-04): first bus departure / return time, pay-at-bus, guide, one-way leg.
   final String? depTime;
   final String? retTime;
@@ -80,6 +90,8 @@ class UmrahResult {
     this.busType,
     this.roomOptions = const {},
     this.roomPersons,
+    this.bedOptions = const [],
+    this.beds,
     this.depTime,
     this.retTime,
     this.payAtBus = false,
@@ -88,9 +100,17 @@ class UmrahResult {
   });
 
   /// The same trip as a «غرفة خاصة لـ n» card at the whole-room price.
-  UmrahResult withRoom(int persons, double roomPrice) => UmrahResult(
+  UmrahResult withRoom(int persons, double roomPrice) =>
+      _card('$id-room$persons', roomPrice.toInt(), roomPersons: persons, beds: beds);
+
+  /// The same trip as the card of room type [o] (price per person).
+  UmrahResult withBeds(BedOption o) => _card(
+      '$id-beds${o.beds}', int.tryParse(o.price.split(' ').first.replaceAll(',', '')) ?? price,
+      roomPersons: roomPersons, beds: o.beds);
+
+  UmrahResult _card(String id, int price, {int? roomPersons, int? beds}) => UmrahResult(
         apiId: apiId,
-        id: '$id-room$persons',
+        id: id,
         name: name,
         emoji: emoji,
         bg: bg,
@@ -101,7 +121,7 @@ class UmrahResult {
         type: type,
         days: days,
         travelers: travelers,
-        price: roomPrice.toInt(),
+        price: price,
         currency: currency,
         provider: provider,
         providerColor: providerColor,
@@ -116,7 +136,9 @@ class UmrahResult {
         programType: programType,
         busType: busType,
         roomOptions: roomOptions,
-        roomPersons: persons,
+        roomPersons: roomPersons,
+        bedOptions: bedOptions,
+        beds: beds,
         depTime: depTime,
         retTime: retTime,
         payAtBus: payAtBus,
@@ -158,5 +180,7 @@ class UmrahResult {
             RoomOption(e.key, '${NumberFormat('#,##0', 'en').format(e.value)} ${tr(currency)}'),
         ],
         roomPersons: roomPersons,
+        bedOptions: bedOptions,
+        beds: beds,
       );
 }

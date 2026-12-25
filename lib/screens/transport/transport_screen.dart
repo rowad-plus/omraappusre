@@ -364,9 +364,9 @@ class _TransportScreenState extends State<TransportScreen> {
     final to = go ? 'مكة' : city;
     final times = go ? t.departureTimesOn(_date) : t.returnTimes;
     final backTimes = round ? ret.returnTimes : const <String>[];
-    final trip = t.toTrip();
+    final trip = t.toTrip(day: _date);
     final daily = t.scheduleType == 'daily';
-    final price = t.price; // the leg's price from the server (go / return / round)
+    final price = t.priceOn(_date); // the leg's price from the server (go / return / round) on the chosen day
     final cur = t.currency.split(' ').first;
 
     return GestureDetector(
@@ -451,7 +451,9 @@ class _TransportScreenState extends State<TransportScreen> {
                         ? (_ar ? 'ذهاب فقط' : 'One way')
                         : (_ar ? 'عودة فقط' : 'Return only')),
                 if (round && backTimes.isNotEmpty)
-                  _tag(_ar ? 'العودة من مكة ${_time(backTimes.first)}' : 'Back from Makkah ${_time(backTimes.first)}'),
+                  _tag(_ar
+                      ? 'العودة من مكة ${backTimes.map(_time).join(' أو ')}'
+                      : 'Back from Makkah ${backTimes.map(_time).join(' or ')}'),
                 if (daily) _tag(_ar ? 'يومياً' : 'Daily'),
                 if (times.length > 1) _tag(times.skip(1).map(_time).join(' · ')),
                 if (t.payAtBus)
@@ -521,7 +523,8 @@ class _TransportScreenState extends State<TransportScreen> {
   }
 
   void _book(ApiTrip t) => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => BookingSheet(trip: t.toTrip())));
+      .push(MaterialPageRoute(builder: (_) => BookingSheet(
+              trip: t.toTrip(day: _date), initialDate: intl.DateFormat('yyyy-MM-dd', 'en').format(_date))));
 
   Widget _logoFallback(ApiTrip t) => Container(
       color: const Color(0xFFFBF5E8),

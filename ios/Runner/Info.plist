@@ -10,8 +10,10 @@
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>لعرض رحلات العمرة المنطلقة من أقرب مدينة لك أولاً، ولإرسال موقعك للمكتب في المحادثة عندما تطلب ذلك.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>لتحويل كلامك إلى نص عندما تتكلم مع المساعد بدل الكتابة.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>لتسجيل رسائل صوتية ترسلها للمكتب في المحادثة، وتسجيل الصوت عند تصوير فيديو لإرفاقه.</string>
+	<string>للتكلم مع المساعد بدل الكتابة، ولتسجيل رسائل صوتية ترسلها للمكتب في المحادثة، وتسجيل الصوت عند تصوير فيديو لإرفاقه.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>لاختيار صورة من الصور وإرفاقها (مثل صورة الملف الشخصي أو المستندات).</string>
 	<key>NSCameraUsageDescription</key>

@@ -138,6 +138,12 @@ class _MoreScreenState extends State<MoreScreen> with LiveReload<MoreScreen> {
             ),
           ),
           _MenuSection(items: [
+            // 2026-12-25: first here, «رفيق» took its place in the bottom bar.
+            _MenuItem(FontAwesomeIcons.solidCalendarCheck, const Color(0xFFFBF5E8),
+                const Color(0xFFB8892F), tr('orders.title'),
+                onTap: () => loggedIn
+                    ? _push(context, const OrdersScreen())
+                    : openLoginSheet(context, toSearch: false)),
             // 2026-12-04: «لقطات» moved here from the bottom bar («نقل فقط» took its place).
             _MenuItem(FontAwesomeIcons.solidImages, const Color(0xFFFBF5E8),
                 const Color(0xFFB8892F), tr('nav.photos'),
@@ -160,11 +166,6 @@ class _MoreScreenState extends State<MoreScreen> with LiveReload<MoreScreen> {
                 AppColors.blue, tr('more_menu.my_trips'),
                 onTap: () => loggedIn
                     ? _push(context, const MyTripsScreen())
-                    : openLoginSheet(context)),
-            _MenuItem(FontAwesomeIcons.calendarDays, const Color(0xFFF3F4F6),
-                AppColors.muted, tr('more_menu.my_bookings'),
-                onTap: () => loggedIn
-                    ? _push(context, const OrdersScreen())
                     : openLoginSheet(context)),
             _MenuItem(FontAwesomeIcons.scaleBalanced, const Color(0xFFFBF5E8),
                 const Color(0xFFB8892F), tr('more_menu.comparisons'),

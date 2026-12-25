@@ -13,6 +13,13 @@ class RoomBadge extends StatelessWidget {
           ? tr('trip.room.badge_2')
           : tr('trip.room.badge_n').replaceAll(':n', '$persons');
 
+  /// Card title: «… غرفة خاصة لشخصين» or «… – سعر الفرد في غرفة 3 أسرّة».
+  static String title(String title, {int? persons, String? bedLabel}) => persons != null
+      ? '$title ${label(persons)}'
+      : (bedLabel ?? '').isNotEmpty
+          ? '$title – $bedLabel'
+          : title;
+
   @override
   Widget build(BuildContext context) {
     return Container(

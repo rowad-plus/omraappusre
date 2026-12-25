@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../l10n/translations.dart';
 import '../../widgets/app_header.dart';
+import '../../widgets/assistant_entry.dart';
 import '../../widgets/search_bar_widget.dart';
 import '../../widgets/provider_scroller.dart';
 import '../../widgets/trip_card_gold.dart';
@@ -272,6 +273,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                       ? null
                       : '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}'),
             ),
+            const AssistantEntry(),
             FilterChipBar(
                 labels: _chipKeys.map(tr).toList(),
                 selected: _filter,

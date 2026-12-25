@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
+import '../core/bus_times.dart';
 import '../utils/currency_label.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import '../core/theme/trip_tier_style.dart';
 import 'trip.dart';
+
+/// 2026-12-25: the office's own price for a Ramadan period (first and last day included).
+class SeasonPrice {
+  final String from, to, label;
+  final double price;
+  const SeasonPrice(this.from, this.to, this.label, this.price);
+}
 
 /// A trip as returned by the real Front API (`/umrah-trips`,
 /// `/umrah-trips/{id}`). [toTrip] adapts it into the display-only [Trip]
@@ -114,6 +122,34 @@ class ApiTrip {
   /// 2026-11-27: private rooms the company priced, {persons: whole-room price}, 1-4 people.
   final Map<int, double> roomOptions;
 
+  /// 2026-12-25: price per person by room type (beds, price, label) and the trip's own card type.
+  final List<(int, double, String)> bedOptions;
+  final int? bedBase;
+
+  /// Bus seats: 'am' | 'pm' when the office sells a day and an evening bus.
+  final String? legPart;
+
+  /// Ramadan prices (Saudi offices); a day inside two periods belongs to the last one.
+  final List<SeasonPrice> seasonPrices;
+
+  SeasonPrice? seasonOn(String? iso) {
+    if (iso == null || iso.length < 10) return null;
+    final d = iso.substring(0, 10);
+    SeasonPrice? hit;
+    for (final s in seasonPrices) {
+      if (d.compareTo(s.from) >= 0 && d.compareTo(s.to) <= 0) hit = s;
+    }
+    return hit;
+  }
+
+  /// Per-person price on [d].
+  double priceOn(DateTime d) =>
+      seasonOn('${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}')?.price ?? price;
+
+  /// Round-trip seats: weekdays (0 = الأحد) and times of the buses back from Makkah; empty = nothing to choose.
+  final List<int> returnChoiceDays;
+  final List<String> returnChoiceTimes;
+
   /// List endpoint: card photos (up to 6) and the first video, if any.
   final List<String> gallery;
   final String? cardVideo;
@@ -174,6 +210,12 @@ class ApiTrip {
     this.gallery = const [],
     this.cardVideo,
     this.roomOptions = const {},
+    this.bedOptions = const [],
+    this.bedBase,
+    this.legPart,
+    this.returnChoiceDays = const [],
+    this.returnChoiceTimes = const [],
+    this.seasonPrices = const [],
   });
 
   factory ApiTrip.fromJson(Map<String, dynamic> j) {
@@ -258,6 +300,23 @@ class ApiTrip {
           if (r is Map && r['persons'] is num && (r['price'] as num? ?? 0) > 0)
             (r['persons'] as num).toInt(): (r['price'] as num).toDouble(),
       },
+      bedOptions: [
+        for (final r in (j['bed_options'] as List<dynamic>? ?? const []))
+          if (r is Map && r['beds'] is num && (r['price'] as num? ?? 0) > 0)
+            ((r['beds'] as num).toInt(), (r['price'] as num).toDouble(), '${r['label'] ?? ''}'),
+      ],
+      bedBase: (j['bed_base'] as num?)?.toInt(),
+      legPart: j['leg_part'] as String?,
+      seasonPrices: [
+        for (final r in (j['season_prices'] as List<dynamic>? ?? const []))
+          if (r is Map && (r['price'] as num? ?? 0) > 0)
+            SeasonPrice('${r['from']}', '${r['to']}', '${r['label'] ?? ''}', (r['price'] as num).toDouble()),
+      ],
+      returnChoiceDays: ((j['return_choice'] as Map?)?['days'] as List<dynamic>? ?? const [])
+          .map((e) => (e as num).toInt())
+          .toList(),
+      returnChoiceTimes:
+          ((j['return_choice'] as Map?)?['times'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
     );
   }
 
@@ -296,10 +355,20 @@ class ApiTrip {
         _ => 'trip.type.umrah',
       };
 
+  List<BedOption> get bedCards => [
+        for (final o in bedOptions)
+          BedOption(o.$1, '${NumberFormat('#,##0', 'en').format(o.$2)} $currency', o.$3),
+      ];
+
+  /// The trip's own room type; a server that does not name it lists the shared room first.
+  int? get ownBeds => bedOptions.any((o) => o.$1 == bedBase)
+      ? bedBase
+      : (bedOptions.isEmpty ? null : bedOptions.first.$1);
+
   String get _starGlyphs =>
       '★' * hotelStars.clamp(0, 5) + '☆' * (5 - hotelStars.clamp(0, 5));
 
-  Trip toTrip() => Trip(
+  Trip toTrip({DateTime? day}) => Trip(
         apiId: id,
         title: oneWayLeg != null && (oneWayFrom ?? '').isNotEmpty ? '$oneWayFrom ← $oneWayTo' : title,
         emoji: '🕋',
@@ -312,7 +381,7 @@ class ApiTrip {
         type: _typeKey,
         days: '$durationDays',
         travelers: type,
-        price: '${NumberFormat('#,##0', 'en').format(price)} $currency',
+        price: '${NumberFormat('#,##0', 'en').format(day == null ? price : priceOn(day))} $currency',
         // Daily trips have no next date — the cards tr() this key instead.
         // Weekly / monthly recurring trips get an encoded key that tr()
         // turns into the weekday name(s) / day of month at render time.
@@ -356,12 +425,21 @@ class ApiTrip {
         nearYou: nearYou,
         busType: busType,
         oneWayLeg: oneWayLeg,
+        departureTimes: oneWayLeg == 'return'
+            ? const []
+            : BusTimes.real(departureTimes.isNotEmpty
+                ? departureTimes
+                : dayDepartureTimes.values.expand((e) => e)),
+        returnTimes: oneWayLeg == 'go' ? const [] : BusTimes.real(returnTimes),
         gallery: gallery,
         cardVideo: cardVideo,
         roomOptions: [
           for (final e in (roomOptions.entries.toList()..sort((a, b) => a.key.compareTo(b.key))))
             RoomOption(e.key, '${NumberFormat('#,##0', 'en').format(e.value)} $currency'),
         ],
+        bedOptions: bedCards,
+        beds: ownBeds,
+        legPart: legPart,
       );
 }
 

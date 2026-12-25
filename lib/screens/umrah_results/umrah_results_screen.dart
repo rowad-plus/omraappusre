@@ -15,6 +15,7 @@ import '../../state/app_state.dart';
 import '../../state/country_state.dart';
 import '../../state/locale_state.dart';
 import '../../state/nav_state.dart';
+import '../../widgets/assistant_entry.dart';
 import '../../widgets/app_dropdown.dart';
 import '../../widgets/app_header.dart';
 import '../../widgets/h_scroll_auto.dart';
@@ -287,6 +288,8 @@ class _UmrahResultsScreenState extends State<UmrahResultsScreen> {
       stops: t.routeStops,
       countryCode: countryCode,
       roomOptions: t.roomOptions,
+      bedOptions: t.bedCards,
+      beds: t.ownBeds,
       depTime: t.departureTimesOn(DateTime.tryParse(_selectedDate)).isNotEmpty
           ? t.departureTimesOn(DateTime.tryParse(_selectedDate)).first
           : null,
@@ -336,6 +339,9 @@ class _UmrahResultsScreenState extends State<UmrahResultsScreen> {
       for (final t in bases)
         for (final e in (t.roomOptions.entries.toList()..sort((a, b) => a.key.compareTo(b.key))))
           t.withRoom(e.key, e.value),
+      for (final t in bases)
+        for (final o in t.bedOptions)
+          if (o.beds != t.beds) t.withBeds(o),
     ];
   }
 
@@ -523,6 +529,8 @@ class _UmrahResultsScreenState extends State<UmrahResultsScreen> {
               ),
             ),
           )),
+        const SliverToBoxAdapter(
+            child: AssistantEntry(margin: EdgeInsets.fromLTRB(14, 10, 14, 10))),
         SliverPersistentHeader(
           pinned: true,
           delegate: _PinnedDateStrip(Container(
@@ -1018,7 +1026,7 @@ class _ResultCard extends StatelessWidget {
     final middle = stops.sublist(1, stops.length - 1);
     final to = tr(stops.last.city);
     final hasMadinah = stops.any((s) => s.city == 'city.madinah' || s.city.contains('المدينة'));
-    final title = t.roomPersons == null ? tr(t.name) : '${tr(t.name)} ${RoomBadge.label(t.roomPersons!)}';
+    final title = RoomBadge.title(tr(t.name), persons: t.roomPersons, bedLabel: t.bedLabel);
     final titleSize = title.length > 30 ? 13.5 : title.length > 17 ? 14.5 : 16.0;
     final oneWay = t.oneWayLeg == 'go'
         ? (_ar ? 'ذهاب فقط' : 'One way – to Makkah')
