@@ -10,6 +10,7 @@ import '../../models/trip.dart';
 import '../../state/app_state.dart';
 import '../../widgets/sub_page_header.dart';
 import '../../widgets/trip_card_uc.dart';
+import '../../widgets/trip_media_grid.dart';
 import '../booking/booking_sheet.dart';
 import '../trip_detail/trip_detail_screen.dart';
 
@@ -77,6 +78,7 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
                   children: [
                     _buildHeaderCard(_company!),
                     if ((_company!.about ?? '').isNotEmpty) _buildAboutCard(_company!),
+                    if (_company!.thanksImages.isNotEmpty || _company!.thanksVideos.isNotEmpty) _buildThanksCard(_company!),
                     const SizedBox(height: 4),
                     Text(tr('company_profile.trips_title'),
                         style: const TextStyle(
@@ -167,6 +169,20 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
       child: Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: fg)));
+
+  Widget _buildThanksCard(ApiCompany c) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+            color: Colors.white, border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(12)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('trip.detail.section_thanks'),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.text)),
+          Text(tr('trip.detail.thanks_note'), style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+          const SizedBox(height: 10),
+          TripMediaGrid(images: c.thanksImages, videos: c.thanksVideos),
+        ]),
+      );
 
   Widget _buildAboutCard(ApiCompany c) {
     return Container(

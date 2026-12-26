@@ -33,7 +33,9 @@ const _ok = Color(0xFF1D6B3A);
 /// Chat over the real trips (Arabic), same steps as omraway.com's assistant: search, questions,
 /// and the whole booking inside the chat (day → persons → name and number → payment → confirm).
 class AssistantScreen extends StatefulWidget {
-  const AssistantScreen({super.key});
+  /// A suggestion tapped on the home page: asked as soon as the page opens.
+  final Map<String, dynamic>? ask;
+  const AssistantScreen({super.key, this.ask});
 
   @override
   State<AssistantScreen> createState() => _AssistantScreenState();
@@ -67,6 +69,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   final _speech = SpeechToText();
   bool _listening = false;
+  int _voiceRun = 0; // the recording whose words may still go into the box
+  final Set<String> _openCards = {}; // cards whose details are open
+  Completer<void>? _heard; // completes when the phone gives the last words of a recording
+  bool _closing = false; // send was tapped while talking: waiting for the last words
   String _typed = ''; // what was in the box before the microphone
 
   AssistantChat get _c => AssistantService.current;
@@ -76,6 +82,14 @@ class _AssistantScreenState extends State<AssistantScreen> {
     super.initState();
     _loadLast();
     if (_c.items.isNotEmpty) _toEnd();
+    final ask = widget.ask;
+    if (ask != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_c.step == 0) _fresh(); // a new question, unless a booking is open in the chat
+        _tapChip(ask);
+      });
+    }
   }
 
   @override
@@ -115,6 +129,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
     text = text.trim();
     if (_busy || _booking || text.isEmpty) return;
     if (_listening) _stopMic();
+    _voiceRun++; // words that arrive after sending do not come back into the box
+    _heard = null;
     final chat = _c;
     // the name and number step is never written to the phone's saved conversations
     final private = chat.step == 2 || (patch?['bk'] is Map && patch!['bk']['do'] == 'me');
@@ -179,10 +195,21 @@ class _AssistantScreenState extends State<AssistantScreen> {
     }
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_busy || _booking || _closing || _input.text.trim().isEmpty) return;
+    final heard = _heard;
+    if (heard != null && !heard.isCompleted) {
+      // sent while talking: take the last words first, so the message is complete
+      setState(() => _closing = true);
+      if (_listening) _stopMic();
+      await heard.future.timeout(const Duration(milliseconds: 1500), onTimeout: () {});
+      if (!mounted) return;
+      setState(() => _closing = false);
+      if (_busy || _booking) return;
+    }
+    _voiceRun++;
+    _heard = null;
     final t = _input.text;
-    if (_busy || _booking || t.trim().isEmpty) return;
-    if (_listening) _stopMic();
     _input.clear();
     _focus.unfocus();
     final digits = WesternDigitsFormatter()
@@ -513,17 +540,19 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   Future<void> _mic() async {
     if (_listening) return _stopMic();
-    if (_busy || _booking) return;
+    if (_busy || _booking || _closing) return;
     _focus.unfocus();
     bool ready;
     try {
       ready = await _speech.initialize(
         onStatus: (s) {
+          if (s == 'done') _allHeard();
           if (mounted && _listening && (s == 'done' || s == 'notListening')) {
             setState(() => _listening = false);
           }
         },
         onError: (e) {
+          _allHeard();
           if (!mounted) return;
           final was = _listening;
           setState(() => _listening = false);
@@ -552,14 +581,17 @@ class _AssistantScreenState extends State<AssistantScreen> {
     } catch (_) {}
     if (!mounted) return;
     _typed = _input.text.trim();
+    final run = ++_voiceRun;
+    _heard = Completer<void>();
     setState(() => _listening = true);
     try {
       await _speech.listen(
         onResult: (r) {
-          if (!mounted || !_listening && !r.finalResult) return;
+          if (!mounted || run != _voiceRun || !_listening && !_closing && !r.finalResult) return;
           final t = [if (_typed.isNotEmpty) _typed, r.recognizedWords].join(' ');
           _input.value =
               TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
+          if (r.finalResult) _allHeard();
         },
         listenOptions: SpeechListenOptions(
             localeId: lang,
@@ -569,8 +601,14 @@ class _AssistantScreenState extends State<AssistantScreen> {
             pauseFor: const Duration(seconds: 4)),
       );
     } catch (_) {
+      _allHeard();
       if (mounted) setState(() => _listening = false);
     }
+  }
+
+  void _allHeard() {
+    final h = _heard;
+    if (h != null && !h.isCompleted) h.complete();
   }
 
   void _stopMic() {
@@ -926,6 +964,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
       case 'text':
         return _bubble(Text('${b['text']}',
             style: const TextStyle(fontSize: 16, height: 1.7, color: AppColors.text)));
+      case 'room':
+        return _roomBox(b);
       case 'trips':
         return Column(children: [
           for (final (i, c) in AssistantChat.maps(b['items']).indexed)
@@ -976,7 +1016,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
     final bk = Map<String, dynamic>.from(c['bk'] as Map);
     List<String> list(String k) => [for (final x in (c[k] as List? ?? const [])) '$x'];
     final time = c['time'], back = c['back'], tier = c['tier'];
-    final feat = list('feat'), diffs = list('diffs'), ok = list('ok');
+    final diffs = list('diffs'), ok = list('ok');
+    // the short line on the card; the rest opens with «التفاصيل»
+    final line = c['line'] is String ? '${c['line']}' : list('feat').join(' · ');
+    final more = list('more'), open = _openCards.contains(key);
     const small = TextStyle(fontSize: 13.5, height: 1.6, color: AppColors.muted);
     return Container(
       decoration: BoxDecoration(
@@ -1002,8 +1045,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 child: Stack(children: [
                   CachedNetworkImage(
                       imageUrl: c['img'] as String,
-                      width: 88,
-                      height: 88,
+                      width: 80,
+                      height: 80,
                       fit: BoxFit.cover,
                       placeholder: (_, __) => const ColoredBox(color: AppColors.brandSoft),
                       errorWidget: (_, __, ___) => const ColoredBox(
@@ -1043,29 +1086,22 @@ class _AssistantScreenState extends State<AssistantScreen> {
                       style: const TextStyle(
                           fontSize: 11.5, height: 1.7, fontWeight: FontWeight.w800, color: _ink)),
                 ),
-              Text('${c['title']}',
+              Text('${c['company']}',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 16, height: 1.45, fontWeight: FontWeight.w800, color: AppColors.text)),
-              Text('${c['company']}${tier == null ? '' : ' · $tier'}', style: small),
+                      fontSize: 16.5, height: 1.45, fontWeight: FontWeight.w800, color: AppColors.text)),
+              Text(
+                  [
+                    '${c['date']}',
+                    if (time != null) '${c['leg'] == 'return' ? 'التحرك من مكة ' : ''}$time',
+                  ].join(' · '),
+                  style: const TextStyle(
+                      fontSize: 14.5, height: 1.6, fontWeight: FontWeight.w700, color: AppColors.text)),
+              if (line.isNotEmpty) Text(line, style: small),
             ]),
           ),
         ]),
-        const SizedBox(height: 9),
-        Text('${c['date']} · من ${c['from']}',
-            style: const TextStyle(
-                fontSize: 14.5, height: 1.6, fontWeight: FontWeight.w700, color: AppColors.text)),
-        if (time != null || back != null)
-          Text(
-              [
-                if (time != null)
-                  '${c['leg'] == 'return' ? 'التحرك من مكة' : 'التحرك'} $time',
-                if (back != null) 'العودة من مكة $back',
-              ].join('  ·  '),
-              style: const TextStyle(
-                  fontSize: 14, height: 1.6, fontWeight: FontWeight.w700, color: AppColors.brandDark)),
-        if (feat.isNotEmpty) Text(feat.map((f) => f.replaceAll(' ', '\u00A0')).join('  ·  '), style: small),
         if (diffs.isNotEmpty)
           Container(
             margin: const EdgeInsets.only(top: 9),
@@ -1074,12 +1110,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 color: const Color(0xFFFFF4E5), borderRadius: BorderRadius.circular(11)),
             child: Text(diffs.join('\n'),
                 style: const TextStyle(fontSize: 14, height: 1.6, color: _warn)),
-          ),
-        if (ok.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text('يناسب طلبك: ${ok.join('، ')}',
-                style: const TextStyle(fontSize: 14, height: 1.6, color: _ok)),
           ),
         const Padding(
             padding: EdgeInsets.symmetric(vertical: 10), child: Divider(height: 1, color: _line)),
@@ -1097,20 +1127,78 @@ class _AssistantScreenState extends State<AssistantScreen> {
             ]),
           ),
           const SizedBox(width: 8),
-          _button('التفاصيل', () => _details(bk, 'd$key', '${c['total']} ${c['cur']}'),
-              main: false, loading: _opening == 'd$key'),
+          _button('التفاصيل',
+              () => setState(() => open ? _openCards.remove(key) : _openCards.add(key)),
+              main: false),
           const SizedBox(width: 8),
           _button('احجز', () => _send('احجز مع ${c['company']}', patch: {'bk': bk})),
         ]),
-        if (c['deposit'] is String)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text('${c['deposit']}',
+        if (open) ...[
+          const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10), child: Divider(height: 1, color: _line)),
+          Text('${c['title']}',
+              style: const TextStyle(
+                  fontSize: 14.5, height: 1.6, fontWeight: FontWeight.w800, color: AppColors.text)),
+          Text('من ${c['from']}${tier == null ? '' : ' · الفئة: $tier'}', style: small),
+          if (more.isNotEmpty)
+            Text(more.map((f) => f.replaceAll(' ', '\u00A0')).join('  ·  '), style: small),
+          if (back != null) Text('العودة من مكة $back', style: small),
+          if (ok.isNotEmpty)
+            Text('يناسب طلبك: ${ok.join('، ')}',
                 style: const TextStyle(fontSize: 14, height: 1.6, color: _ok)),
+          if (c['deposit'] is String)
+            Text('${c['deposit']}',
+                style: const TextStyle(fontSize: 14, height: 1.6, color: _ok)),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _button('البرنامج والصور كاملة',
+                () => _details(bk, 'd$key', '${c['total']} ${c['cur']}'),
+                main: false, loading: _opening == 'd$key'),
           ),
+        ],
       ]),
     );
   }
+
+  /// Shared or private room: the same trips again at the other price.
+  Widget _roomBox(Map<String, dynamic> b) => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: _line),
+            borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          for (final i in AssistantChat.maps(b['items']))
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: i['on'] == true,
+                child: Material(
+                  color: i['on'] == true ? AppColors.brandLight : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: _busy || i['on'] == true || i['patch'] is! Map
+                        ? null
+                        : () => _send('${i['label']}', patch: _patchOf(i)),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 46),
+                      child: Center(
+                        child: Text('${i['label']}',
+                            style: TextStyle(
+                                fontSize: 15,
+                                height: 1.6,
+                                fontWeight: FontWeight.w800,
+                                color: i['on'] == true ? _ink : AppColors.muted)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
 
   // ── booking steps ──
 

@@ -124,6 +124,14 @@ void main() {
     await t.runAsync(() => AssistantService.refresh(s));
     await show(t, s, const AssistantScreen());
     Future<void> look(String button, String shotName, {String? price}) async {
+      if (button == 'التفاصيل') {
+        // the card opens first, the full page from inside it
+        await t.ensureVisible(find.text(button).first);
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.text(button).first);
+        await t.pump(const Duration(milliseconds: 300));
+        button = 'البرنامج والصور كاملة';
+      }
       await t.ensureVisible(find.text(button).first);
       await t.pump(const Duration(milliseconds: 300));
       await t.tap(find.text(button).first);
@@ -150,6 +158,41 @@ void main() {
     await say(t, 'احجز الاولى');
     await say(t, '1');
     await look('تفاصيل الرحلة', 'ai-details-book');
+    await end(t);
+  }, skip: skip);
+
+  testWidgets('three short cards, two room buttons, more, and an office asked by part of its name', (t) async {
+    final s = await state(t, size: const Size(390, 1150));
+    AssistantService.current = AssistantChat();
+    await t.runAsync(() => AssistantService.refresh(s));
+    await show(t, s, const AssistantScreen());
+    int cards() => (((AssistantService.current.items.lastWhere((i) => i['b'] is Map && i['b']['t'] == 'trips')['b'] as Map)['items']) as List).length;
+    await say(t, 'عمرة من الرياض الخميس لشخصين');
+    expect(cards(), 3);
+    expect(find.text('غرفة خاصة'), findsOneWidget);
+    await shot(t, 'easy-1');
+    await t.tap(find.text('التفاصيل').first);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('البرنامج والصور كاملة'), findsOneWidget);
+    await shot(t, 'easy-2');
+    await t.tap(find.text('غرفة خاصة').first);
+    await t.pump();
+    await wait(t, () => !AssistantService.current.items.last.containsKey('u'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect((AssistantService.current.state['room']), 'private');
+    final more = has('المزيد (').last;
+    await t.ensureVisible(more);
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(more);
+    await t.pump();
+    await wait(t, () => !AssistantService.current.items.last.containsKey('u'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(cards(), 6);
+    AssistantService.current = AssistantChat();
+    await show(t, s, const AssistantScreen());
+    await say(t, 'عاوز رحلة تبع شركة اليقين');
+    expect(find.text('قافلة اليقين 2'), findsOneWidget);
+    await shot(t, 'easy-3');
     await end(t);
   }, skip: skip);
 

@@ -9,6 +9,7 @@ import '../models/api_post.dart';
 import '../models/api_tracking.dart';
 import '../models/api_hotel.dart';
 import '../models/api_trip.dart';
+import '../data/country_catalog.dart';
 import '../models/country.dart';
 import '../models/schedule_result.dart';
 import '../services/location_service.dart';
@@ -82,6 +83,9 @@ class PaymentInitiateResult {
 /// Front API (Sanctum token auth). Replaces the old static
 /// `ValueNotifier<bool> isLoggedIn` placeholder.
 class AppState extends ChangeNotifier {
+  /// Raised after a booking is made, so the chat button (ChatFab) appears at once.
+  static final booked = ValueNotifier<int>(0);
+
   final ApiClient api = ApiClient();
   static const _tokenPrefsKey = 'rihlaty_api_token';
 
@@ -337,11 +341,28 @@ class AppState extends ChangeNotifier {
   /// (hand-typed, capped at 1-2 per country) or a trip-existence filter
   /// (which undercounted just as badly — most active cities have no live
   /// trip departing from them yet, same as on the website).
+  /// Which countries have offices (sent with the cities list). Keeps the last
+  /// known list when the server can't be reached.
+  void _readOpenCountries(Map<String, dynamic> res) {
+    final codes = res['open_countries'];
+    if (codes is List && codes.isNotEmpty) {
+      CountryCatalog.openCodes.value = codes.map((c) => '$c').toSet();
+    }
+  }
+
+  Future<void> fetchOpenCountries() async {
+    try {
+      _readOpenCountries(
+          await api.get('/departure-cities') as Map<String, dynamic>);
+    } catch (_) {}
+  }
+
   Future<List<CityOption>> fetchDepartureCities(String countryCode) async {
     try {
       final res = await api.get('/departure-cities', {
         'country_code': countryCode,
       }) as Map<String, dynamic>;
+      _readOpenCountries(res);
       return (res['cities'] as List<dynamic>)
           .map((c) => CityOption.fromJson(c as Map<String, dynamic>))
           .toList();
@@ -862,6 +883,7 @@ class AppState extends ChangeNotifier {
         'trip_date_id': tripDateId,
         if (notes != null && notes.isNotEmpty) 'notes': notes,
       }) as Map<String, dynamic>;
+      booked.value++;
       return BookingCreateResult(
         bookingId: res['booking_id'] as int?,
         paymentOption: res['payment_option'] as String?,

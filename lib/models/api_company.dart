@@ -1,8 +1,12 @@
+import 'api_trip.dart' show thanksMedia;
+
 /// A provider company's public profile, as returned by the real Front API
 /// (`GET /companies/{id}`). The company's own trip list is fetched
 /// separately via `AppState.fetchTrips(companyId: id)` (same `/umrah-trips`
 /// endpoint the rest of the app already uses) rather than duplicated here.
 class ApiCompany {
+  /// 2026-12-27: thanks from pilgrims that the office published.
+  final List<String> thanksImages, thanksVideos;
   final int id;
   final String name;
   final String? logo;
@@ -31,6 +35,8 @@ class ApiCompany {
     this.cityName,
     this.countryName,
     this.tripsCount = 0,
+    this.thanksImages = const [],
+    this.thanksVideos = const [],
   });
 
   factory ApiCompany.fromJson(Map<String, dynamic> j) => ApiCompany(
@@ -47,6 +53,8 @@ class ApiCompany {
         cityName: j['city_name'] as String?,
         countryName: j['country_name'] as String?,
         tripsCount: j['trips_count'] as int? ?? 0,
+        thanksImages: thanksMedia(j, 'images'),
+        thanksVideos: thanksMedia(j, 'videos'),
       );
 }
 

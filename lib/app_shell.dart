@@ -9,6 +9,7 @@ import 'screens/more/bookings_tab.dart';
 import 'screens/transport/transport_screen.dart';
 import 'screens/more/more_screen.dart';
 import 'widgets/bottom_nav_bar.dart';
+import 'widgets/chat_fab.dart';
 import 'data/country_catalog.dart';
 import 'services/assistant_service.dart';
 import 'services/location_service.dart';
@@ -126,6 +127,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   static const _countryKey = 'selected_country_code';
+  static const _openCountriesKey = 'open_country_codes';
   static const _cityIdKey = 'selected_city_id';
   static const _cityNameKey = 'selected_city_name';
 
@@ -136,11 +138,21 @@ class _AppShellState extends State<AppShell> {
     // Ask for the phone's location once (city-level) for nearest-city ranking.
     GpsLocation.start();
     SharedPreferences? prefs;
+    final openList = context.read<AppState>().fetchOpenCountries();
     try {
       prefs = await SharedPreferences.getInstance();
+      final known = prefs.getStringList(_openCountriesKey);
+      if (known != null && known.isNotEmpty) {
+        CountryCatalog.openCodes.value = known.toSet();
+      }
+      final p = prefs;
+      openList.then((_) => p.setStringList(
+          _openCountriesKey, CountryCatalog.openCodes.value.toList()));
       final saved = prefs.getString(_countryKey);
       final savedCountry = saved == null ? null : CountryCatalog.byCode(saved);
-      if (savedCountry != null) {
+      // A country without offices is asked again (once the live list is in).
+      if (savedCountry != null && !CountryCatalog.isOpen(savedCountry)) await openList;
+      if (savedCountry != null && CountryCatalog.isOpen(savedCountry)) {
         CountryState.selected.value = savedCountry;
         CountryState.selectedCityId.value = prefs.getInt(_cityIdKey);
         CountryState.selectedCityName.value = prefs.getString(_cityNameKey);
@@ -150,9 +162,11 @@ class _AppShellState extends State<AppShell> {
       }
     } catch (_) {}
     final result = await LocationService.detect();
-    final country = result.countryCode == null
+    final found = result.countryCode == null
         ? null
         : CountryCatalog.byCode(result.countryCode!);
+    if (found != null && !CountryCatalog.isOpen(found)) await openList;
+    final country = CountryCatalog.isOpen(found) ? found : null;
     CountryState.selected.value =
         country; // stays null if unresolved/unmatched — no silent default
     // City is deliberately left unset here (meaning "every city in the
@@ -238,6 +252,12 @@ class _AppShellState extends State<AppShell> {
                       context: bodyContext,
                       removeBottom: !keyboardUp,
                       child: pages),
+                ),
+                // chat-fab-20261225: bottom-left in every language, over the bar.
+                Positioned(
+                  left: 14,
+                  bottom: barSpace + 14,
+                  child: Offstage(offstage: keyboardUp, child: ChatFab(tab: index)),
                 ),
                 Positioned(
                   left: 0,

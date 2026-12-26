@@ -2,6 +2,8 @@
 /// city.* keys reused by seed data (Trip.dest, TripStop.city).
 const Map<String, Map<String, String>> tripTranslations = {
   'ar': {
+    'trip.detail.section_thanks': 'معتمرون شكروا المكتب',
+    'trip.detail.thanks_note': 'صور وفيديوهات نشرها المكتب',
     'trip.detail.section_media': 'الصور والفيديو',
     'trip.detail.days_short': 'المدة',
     'trip.detail.type_short': 'النوع',
@@ -161,6 +163,8 @@ const Map<String, Map<String, String>> tripTranslations = {
     'trip.provider_scroller.verified': 'موثق',
   },
   'en': {
+    'trip.detail.section_thanks': 'Pilgrims who thanked the office',
+    'trip.detail.thanks_note': 'Photos and videos published by the office',
     'trip.detail.section_media': 'Photos & videos',
     'trip.detail.days_short': 'Duration',
     'trip.detail.type_short': 'Type',
@@ -320,6 +324,8 @@ const Map<String, Map<String, String>> tripTranslations = {
     'trip.provider_scroller.verified': 'Verified',
   },
   'fr': {
+    'trip.detail.section_thanks': 'Pèlerins qui ont remercié l’agence',
+    'trip.detail.thanks_note': 'Photos et vidéos publiées par l’agence',
     'trip.detail.section_media': 'Photos et vidéos',
     'trip.detail.days_short': 'Durée',
     'trip.detail.type_short': 'Type',
@@ -479,6 +485,8 @@ const Map<String, Map<String, String>> tripTranslations = {
     'trip.provider_scroller.verified': 'Vérifié',
   },
   'tr': {
+    'trip.detail.section_thanks': 'Ofise teşekkür eden umreciler',
+    'trip.detail.thanks_note': 'Ofisin yayınladığı fotoğraf ve videolar',
     'trip.detail.section_media': 'Fotoğraflar ve videolar',
     'trip.detail.days_short': 'Süre',
     'trip.detail.type_short': 'Tür',
@@ -639,6 +647,8 @@ const Map<String, Map<String, String>> tripTranslations = {
     'trip.provider_scroller.verified': 'Onaylı',
   },
   'id': {
+    'trip.detail.section_thanks': 'Jamaah yang berterima kasih',
+    'trip.detail.thanks_note': 'Foto dan video yang diterbitkan kantor',
     'trip.detail.section_media': 'Foto & video',
     'trip.detail.days_short': 'Durasi',
     'trip.detail.type_short': 'Jenis',
@@ -799,6 +809,8 @@ const Map<String, Map<String, String>> tripTranslations = {
     'trip.provider_scroller.verified': 'Terverifikasi',
   },
   'ur': {
+    'trip.detail.section_thanks': 'زائرین جنہوں نے دفتر کا شکریہ ادا کیا',
+    'trip.detail.thanks_note': 'دفتر کی شائع کردہ تصاویر اور ویڈیوز',
     'trip.detail.section_media': 'تصاویر اور ویڈیوز',
     'trip.detail.days_short': 'مدت',
     'trip.detail.type_short': 'قسم',
@@ -958,6 +970,8 @@ const Map<String, Map<String, String>> tripTranslations = {
     'trip.provider_scroller.verified': 'تصدیق شدہ',
   },
   'ms': {
+    'trip.detail.section_thanks': 'Jemaah yang berterima kasih',
+    'trip.detail.thanks_note': 'Foto dan video yang diterbitkan pejabat',
     'trip.detail.section_media': 'Foto & video',
     'trip.detail.days_short': 'Tempoh',
     'trip.detail.type_short': 'Jenis',

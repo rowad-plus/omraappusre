@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../l10n/translations.dart';
 import '../../models/design_request.dart';
@@ -201,11 +202,41 @@ class DesignRequestCard extends StatelessWidget {
               ].where((s) => s.trim().isNotEmpty).join(' · '),
               style: const TextStyle(fontSize: 12, color: AppColors.text)),
           const SizedBox(height: 10),
+          if (r.offersCount > 0) DesignOffersButton(request: r),
           DesignStageBar(stage: r.stage),
         ]),
       ),
     );
   }
+}
+
+/// Opens the page where the offices' offers are compared and booked.
+class DesignOffersButton extends StatelessWidget {
+  final UmrahDesignRequest request;
+  const DesignOffersButton({super.key, required this.request});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFC4953A),
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(44)),
+            onPressed: () {
+              final u = Uri.tryParse(request.offersUrl);
+              if (u != null && u.hasScheme) {
+                launchUrl(u, mode: LaunchMode.inAppBrowserView);
+              }
+            },
+            child: Text('${tr('design.offers_go')} (${request.offersCount})',
+                style: const TextStyle(
+                    fontSize: 13.5, fontWeight: FontWeight.w800)),
+          ),
+        ),
+      );
 }
 
 /// Compact 3-step progress bar (received → reviewed → completed).

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../models/country.dart';
 
 /// Static catalog of all selectable countries in the country/city picker.
@@ -294,6 +295,18 @@ class CountryCatalog {
     australia,
     other,
   ];
+
+  /// Countries that have offices (2026-12-25): only these are offered. The
+  /// server sends the list, so a new office's country appears by itself.
+  static final openCodes = ValueNotifier<Set<String>>({'EG', 'SA'});
+
+  static List<Country> get open => [
+        for (final c in all)
+          if (openCodes.value.contains(c.code)) c
+      ];
+
+  static bool isOpen(Country? c) =>
+      c != null && openCodes.value.contains(c.code);
 
   static Country? byCode(String code) {
     for (final c in all) {

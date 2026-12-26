@@ -73,7 +73,7 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
     // Open straight on the current (detected / chosen) country's cities,
     // like the website; the back arrow still leads to the country list.
     final current = CountryState.selected.value;
-    if (current != null) {
+    if (current != null && CountryCatalog.isOpen(current)) {
       _stepTwoCountry = current;
       _loadingCities = true;
       WidgetsBinding.instance
@@ -207,13 +207,15 @@ class _CountryPickerSheetState extends State<_CountryPickerSheet> {
   }
 
   Widget _buildCountryList() {
-    return ValueListenableBuilder<Country?>(
-      valueListenable: CountryState.selected,
-      builder: (context, selected, _) {
+    return ListenableBuilder(
+      listenable:
+          Listenable.merge([CountryState.selected, CountryCatalog.openCodes]),
+      builder: (context, _) {
+        final selected = CountryState.selected.value;
         // The current country first, then the rest in catalog order.
         final countries = [
-          if (selected != null) selected,
-          for (final c in CountryCatalog.all)
+          if (selected != null && CountryCatalog.isOpen(selected)) selected,
+          for (final c in CountryCatalog.open)
             if (c.code != selected?.code) c,
         ].where((c) => _matches(tr(c.nameKey)) || _matches(c.code)).toList();
         return ListView(

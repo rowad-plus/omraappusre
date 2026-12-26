@@ -9,6 +9,10 @@ enum DesignRequestStage { received, reviewed, completed, cancelled }
 /// `tr()` (which falls back to the raw label).
 class UmrahDesignRequest {
   final int apiId;
+
+  /// Offers of the offices that can be booked now, and their page (2026-12-26).
+  final int offersCount;
+  final String offersUrl;
   final String ref;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -37,6 +41,8 @@ class UmrahDesignRequest {
 
   const UmrahDesignRequest({
     required this.apiId,
+    this.offersCount = 0,
+    this.offersUrl = '',
     required this.ref,
     this.createdAt,
     this.updatedAt,
@@ -78,6 +84,8 @@ class UmrahDesignRequest {
         [for (final v in (j[k] as List<dynamic>? ?? const [])) '$v'];
     return UmrahDesignRequest(
       apiId: n('id'),
+      offersCount: n('offers_count'),
+      offersUrl: (j['offers_url'] ?? '').toString(),
       ref: s('ref'),
       createdAt: DateTime.tryParse(s('created_at'))?.toLocal(),
       updatedAt: DateTime.tryParse(s('updated_at'))?.toLocal(),

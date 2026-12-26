@@ -53,3 +53,12 @@ Future<({bool open, int unread})> fetchBookingChatState(ApiClient api, int booki
     return (open: false, unread: 0);
   }
 }
+
+/// chat-fab-20261225: every booking whose chat is open now (soonest trip first) + unread messages. Throws offline.
+Future<({List<int> open, int unread})> fetchChatSummary(ApiClient api) async {
+  final r = (await api.get('/chats/unread')) as Map;
+  return (
+    open: ((r['open_booking_ids'] as List?) ?? const []).map((e) => (e as num).toInt()).toList(),
+    unread: (r['unread_total'] as num?)?.toInt() ?? 0,
+  );
+}

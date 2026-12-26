@@ -292,6 +292,17 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                           videos: _detail!.videos,
                           poster: (_detail?.images ?? const []).isNotEmpty ? _detail!.images!.first : null),
                     ),
+                  // 2026-12-27: «معتمرون شكروا المكتب», published by the office
+                  if ((_detail?.thanksImages ?? const []).isNotEmpty || (_detail?.thanksVideos ?? const []).isNotEmpty)
+                    _section(
+                      icon: FontAwesomeIcons.heart,
+                      title: tr('trip.detail.section_thanks'),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(tr('trip.detail.thanks_note'), style: const TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                        const SizedBox(height: 10),
+                        TripMediaGrid(images: _detail!.thanksImages, videos: _detail!.thanksVideos),
+                      ]),
+                    ),
                   if (!_seat && (_detail?.hotels ?? const []).isNotEmpty)
                     _section(
                       icon: FontAwesomeIcons.hotel,

@@ -83,6 +83,8 @@ class ApiTrip {
 
   /// Company-uploaded trip videos (detail endpoint only).
   final List<String> videos;
+  /// 2026-12-27: thanks from pilgrims that the office published (detail endpoint only).
+  final List<String> thanksImages, thanksVideos;
 
   /// Trip hotels with their page (detail endpoint only, 2026-11-28).
   final List<TripHotel> hotels;
@@ -195,6 +197,8 @@ class ApiTrip {
     this.oneWayFrom,
     this.oneWayTo,
     this.videos = const [],
+    this.thanksImages = const [],
+    this.thanksVideos = const [],
     this.hotels = const [],
     this.priceGoOnly,
     this.priceReturnOnly,
@@ -272,6 +276,8 @@ class ApiTrip {
       oneWayFrom: j['one_way_from'] as String?,
       oneWayTo: j['one_way_to'] as String?,
       videos: (j['videos'] as List<dynamic>? ?? []).map((e) => '$e').toList(),
+      thanksImages: thanksMedia(j, 'images'),
+      thanksVideos: thanksMedia(j, 'videos'),
       hotels: (j['hotels'] as List<dynamic>? ?? [])
           .whereType<Map<String, dynamic>>()
           .map(TripHotel.fromJson)
@@ -509,4 +515,10 @@ class DesignMatch {
   final ApiTrip trip;
   final List<String> reasons;
   const DesignMatch(this.trip, this.reasons);
+}
+
+/// `office_thanks` {images, videos} of a trip or an office; empty when the office published none.
+List<String> thanksMedia(Map<String, dynamic> j, String kind) {
+  final t = j['office_thanks'];
+  return t is Map ? [for (final u in (t[kind] as List<dynamic>? ?? const [])) '$u'] : const [];
 }

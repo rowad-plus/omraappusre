@@ -273,7 +273,7 @@ class _UmrahScreenState extends State<UmrahScreen> {
                       ? null
                       : '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}'),
             ),
-            const AssistantEntry(),
+            const AssistantEntry(banner: true),
             FilterChipBar(
                 labels: _chipKeys.map(tr).toList(),
                 selected: _filter,

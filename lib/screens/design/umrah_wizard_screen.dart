@@ -154,7 +154,7 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
   void _prefillDeparture() {
     final c = CountryState.selected.value;
     if (_departureCountry == null && c != null &&
-        CountryCatalog.all.any((x) => x.code == c.code)) {
+        CountryCatalog.isOpen(c)) {
       _departureCountry = tr(c.nameKey);
     }
     final city = CountryState.selectedCityName.value;
@@ -566,7 +566,7 @@ class _UmrahWizardScreenState extends State<UmrahWizardScreen> {
             hint: Text(tr('design.option.any_country'),
                 style: const TextStyle(fontSize: 14, color: _kMuted)),
             items: [
-              for (final c in CountryCatalog.all)
+              for (final c in CountryCatalog.open)
                 DropdownMenuItem(
                     value: tr(c.nameKey),
                     child: Text('${c.flagEmoji} ${tr(c.nameKey)}',

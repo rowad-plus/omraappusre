@@ -63,6 +63,7 @@ class DesignRequestDetailSheet extends StatelessWidget {
             Text('${request.ref} · ${formatDesignDate(request.createdAt)}',
                 style: const TextStyle(fontSize: 11, color: AppColors.muted)),
             const SizedBox(height: 16),
+            if (request.offersCount > 0) DesignOffersButton(request: request),
             _statusTracker(),
             _section(tr('design.step1.title'), FontAwesomeIcons.route, [
               (tr('design.field.start_point'), tr(request.startPoint)),

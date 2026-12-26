@@ -130,6 +130,7 @@ class AssistantService {
     final r = await app.api.post('/assistant/message', {
       ..._place,
       'sid': _sid,
+      'ui': 2, // knows the two room buttons
       'state': state,
       if (patch != null) 'patch': patch else 'text': text,
     }).timeout(const Duration(seconds: 30));

@@ -178,9 +178,19 @@ class _WaChatListScreenState extends State<WaChatListScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: WaColors.text))),
-                Text(last?['time'] ?? '', style: TextStyle(fontSize: 12, color: unread > 0 ? WaColors.green : WaColors.meta)),
+                Expanded(child: Row(children: [
+                  Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: WaColors.text))),
+                  // chat-list-20261225: «لم يتم» = booked but not paid
+                  if ('${r['tag'] ?? ''}'.isNotEmpty)
+                    Container(
+                      margin: const EdgeInsetsDirectional.only(start: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                      decoration: BoxDecoration(color: const Color(0xFFFFF1E0), borderRadius: BorderRadius.circular(10)),
+                      child: Text('${r['tag']}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFB45309))),
+                    ),
+                ])),
+                const SizedBox(width: 8), Text(last?['time'] ?? '', style: TextStyle(fontSize: 12, color: unread > 0 ? WaColors.green : WaColors.meta)),
               ]),
               const SizedBox(height: 3),
               Row(children: [
@@ -193,6 +203,9 @@ class _WaChatListScreenState extends State<WaChatListScreen> {
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 14, color: WaColors.meta),
                 )),
+                // chat-list-20261225: the trip ended or the booking was cancelled
+                if (r['open'] == false)
+                  const Padding(padding: EdgeInsetsDirectional.only(start: 6), child: Icon(Icons.lock_outline, size: 16, color: WaColors.meta)),
                 if (unread > 0)
                   Container(
                     margin: const EdgeInsetsDirectional.only(start: 6),
@@ -731,7 +744,7 @@ class _WaChatScreenState extends State<WaChatScreen> {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(
             child: Container(
@@ -751,7 +764,7 @@ class _WaChatScreenState extends State<WaChatScreen> {
                       ]),
                     )
                   : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 18),
                       Expanded(
                         child: TextField(
                           controller: _text,
@@ -759,29 +772,29 @@ class _WaChatScreenState extends State<WaChatScreen> {
                           maxLines: 6,
                           textInputAction: TextInputAction.newline,
                           keyboardType: TextInputType.multiline,
-                          style: const TextStyle(fontSize: 16, color: WaColors.text),
+                          // 22 px lines + 26 px around = 48 (less above: Arabic letters sit low in their line), the height of the icons and of the round button
+                          style: const TextStyle(fontSize: 16, height: 22 / 16, color: WaColors.text),
+                          strutStyle: const StrutStyle(fontSize: 16, height: 22 / 16, forceStrutHeight: true),
                           decoration: const InputDecoration(
-                            hintText: 'رسالة',
-                            hintStyle: TextStyle(color: WaColors.meta),
+                            hintText: 'اكتب رسالة',
+                            hintStyle: TextStyle(fontSize: 16, height: 22 / 16, color: WaColors.meta),
                             border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none,
                             filled: false,
                             isDense: true,
-                            contentPadding: EdgeInsets.symmetric(vertical: 14),
+                            contentPadding: EdgeInsets.only(top: 9, bottom: 17),
                           ),
                         ),
                       ),
-                      IconButton(
-                        icon: Transform.rotate(angle: -0.6, child: const Icon(Icons.attach_file, color: WaColors.meta)),
-                        onPressed: _pickAttachment,
-                      ),
-                      if (!hasText)
-                        IconButton(icon: const Icon(Icons.camera_alt_outlined, color: WaColors.meta), onPressed: () => _sendImage(ImageSource.camera)),
+                      const SizedBox(width: 4),
+                      _fieldIcon(Icons.attach_file_rounded, 'إرفاق', _pickAttachment, angle: 0.7),
+                      if (!hasText) _fieldIcon(Icons.photo_camera_outlined, 'الكاميرا', () => _sendImage(ImageSource.camera)),
+                      const SizedBox(width: 6),
                     ]),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           hasText
-              ? _roundBtn(Icons.send, onTap: _sendText)
+              ? _roundBtn(Icons.send_rounded, onTap: _sendText)
               : GestureDetector(
                   onLongPressStart: (_) => _startRec(),
                   onLongPressMoveUpdate: (d) {
@@ -795,7 +808,7 @@ class _WaChatScreenState extends State<WaChatScreen> {
                   child: AnimatedScale(
                     scale: _recording ? 1.35 : 1,
                     duration: const Duration(milliseconds: 150),
-                    child: _roundBtn(Icons.mic, color: _recording ? const Color(0xFF00A884) : WaColors.bar),
+                    child: _roundBtn(Icons.mic_rounded, color: _recording ? const Color(0xFF00A884) : WaColors.bar),
                   ),
                 ),
         ]),
@@ -803,13 +816,24 @@ class _WaChatScreenState extends State<WaChatScreen> {
     );
   }
 
+  /// An icon inside the message box: centred on the text line, with room to tap.
+  Widget _fieldIcon(IconData icon, String label, VoidCallback onTap, {double angle = 0}) => Semantics(
+        button: true,
+        label: label,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 20,
+          child: SizedBox(width: 42, height: 48, child: Center(child: Transform.rotate(angle: angle, child: Icon(icon, color: WaColors.meta, size: 24)))),
+        ),
+      );
+
   Widget _roundBtn(IconData icon, {VoidCallback? onTap, Color color = WaColors.bar}) => Material(
         color: color,
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
-          child: SizedBox(width: 48, height: 48, child: Icon(icon, color: Colors.white, size: 23)),
+          child: SizedBox(width: 48, height: 48, child: Icon(icon, color: Colors.white, size: 24)),
         ),
       );
 }

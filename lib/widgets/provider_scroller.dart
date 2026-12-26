@@ -95,7 +95,7 @@ class _ProviderCard extends StatelessWidget {
       // with web fonts), causing an intermittent 1-3px overflow. A fixed
       // height reports the same number in both passes, so there's nothing
       // left to disagree on.
-      height: 145,
+      height: 168, // two name lines in Cairo
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
           color: Colors.white,
