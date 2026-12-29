@@ -4,6 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../core/theme/app_colors.dart';
 import '../state/app_state.dart';
 import '../state/locale_state.dart';
+import 'apple_pay_button.dart';
 
 /// Asks which card the customer pays with, showing the total of each choice.
 /// Prices and the surcharge percent come from the server
@@ -12,8 +13,8 @@ import '../state/locale_state.dart';
 Future<String?> showPayMethodSheet(BuildContext context, PayOptions options) {
   final isIos = defaultTargetPlatform == TargetPlatform.iOS;
   final items = options.items
-      .where((o) => o.method == 'tamara' || _icons.containsKey(o.method))
-      .where((o) => isIos || !o.method.startsWith('apple_pay'))
+      .where((o) => o.method == 'tamara' || _isApple(o) || _icons.containsKey(o.method))
+      .where((o) => isIos || !_isApple(o))
       .toList();
   return showModalBottomSheet<String>(
     context: context,
@@ -42,68 +43,75 @@ Future<String?> showPayMethodSheet(BuildContext context, PayOptions options) {
   );
 }
 
+bool _isApple(PayOption o) =>
+    o.method == 'apple_pay' || o.method == 'apple_pay_mada';
+
 Widget _tile(BuildContext context, PayOption o, String currency) {
   final pct = o.feePercent == o.feePercent.roundToDouble()
       ? o.feePercent.toStringAsFixed(0)
       : '${o.feePercent}';
+  final row = Row(children: [
+    if (o.method == 'tamara')
+      ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: Image.asset('assets/images/tamara.webp',
+            width: 44, height: 22, fit: BoxFit.contain),
+      )
+    else if (!_isApple(o))
+      FaIcon(_icons[o.method], size: 20, color: AppColors.blue),
+    if (!_isApple(o)) const SizedBox(width: 12),
+    Expanded(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_t(o.method),
+            style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text)),
+        const SizedBox(height: 2),
+        Text(
+            // Tamara: only the final total, never its percent.
+            o.method == 'tamara'
+                ? _t('installments')
+                : o.feePercent > 0
+                    ? _t('fee').replaceAll(':p', pct)
+                    : _t('noFee'),
+            style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
+      ]),
+    ),
+    const SizedBox(width: 8),
+    Text('${o.total} $currency',
+        style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+            color: AppColors.text)),
+  ]);
+  void pick() => Navigator.of(context).pop(o.method);
+  final box = Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+    decoration: BoxDecoration(
+        border: Border.all(color: AppColors.border, width: 1.5),
+        borderRadius: BorderRadius.circular(12)),
+    // Apple Pay: the text only describes the choice, Apple's own button is what is pressed (App Review 4.9).
+    child: _isApple(o)
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            row,
+            const SizedBox(height: 10),
+            ApplePayButton(onPressed: pick),
+          ])
+        : row,
+  );
   return Padding(
     padding: const EdgeInsets.only(bottom: 10),
-    child: InkWell(
-      onTap: () => Navigator.of(context).pop(o.method),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        decoration: BoxDecoration(
-            border: Border.all(color: AppColors.border, width: 1.5),
-            borderRadius: BorderRadius.circular(12)),
-        child: Row(children: [
-          if (o.method == 'tamara')
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: Image.asset('assets/images/tamara.webp',
-                  width: 44, height: 22, fit: BoxFit.contain),
-            )
-          else
-            FaIcon(_icons[o.method], size: 20, color: AppColors.blue),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_t(o.method),
-                      style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.text)),
-                  const SizedBox(height: 2),
-                  Text(
-                      // Tamara: only the final total, never its percent.
-                      o.method == 'tamara'
-                          ? _t('installments')
-                          : o.feePercent > 0
-                              ? _t('fee').replaceAll(':p', pct)
-                              : _t('noFee'),
-                      style: const TextStyle(
-                          fontSize: 11.5, color: AppColors.muted)),
-                ]),
-          ),
-          const SizedBox(width: 8),
-          Text('${o.total} $currency',
-              style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.text)),
-        ]),
-      ),
-    ),
+    child: _isApple(o)
+        ? box
+        : InkWell(
+            onTap: pick, borderRadius: BorderRadius.circular(12), child: box),
   );
 }
 
 const _icons = {
   'mada': FontAwesomeIcons.creditCard,
   'visa': FontAwesomeIcons.ccVisa,
-  'apple_pay_mada': FontAwesomeIcons.applePay,
-  'apple_pay': FontAwesomeIcons.applePay,
 };
 
 String _t(String key) {

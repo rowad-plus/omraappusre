@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rihlaty_mobile/state/app_state.dart';
+import 'package:rihlaty_mobile/widgets/apple_pay_button.dart';
 import 'package:rihlaty_mobile/widgets/pay_method_sheet.dart';
 
 const _options = PayOptions(currency: 'SAR', items: [
@@ -12,8 +14,16 @@ const _options = PayOptions(currency: 'SAR', items: [
 ]);
 
 void main() {
+  final viewIds = <int>[];
+
   Future<List<String?>> open(WidgetTester tester) async {
     final picked = <String?>[];
+    viewIds.clear();
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform_views, (call) async {
+      if (call.method == 'create') viewIds.add((call.arguments as Map)['id'] as int);
+      return null;
+    });
     await tester.pumpWidget(MaterialApp(
       home: Builder(
         builder: (context) => TextButton(
@@ -43,7 +53,15 @@ void main() {
     final picked = await open(tester);
     expect(find.text('22.00 SAR'), findsNWidgets(2));
     expect(find.text('22.88 SAR'), findsNWidgets(2));
+    // Apple's own button, one per choice; the text beside it is not a button.
+    expect(find.byType(ApplePayButton), findsNWidgets(2));
     await tester.tap(find.text('22.88 SAR').last);
+    await tester.pumpAndSettle();
+    expect(picked, isEmpty);
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'omraway/apple_pay_button_${viewIds[1]}',
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('pressed')),
+        (_) {});
     await tester.pumpAndSettle();
     expect(picked, ['apple_pay']);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
