@@ -13,7 +13,6 @@ import '../../state/nav_state.dart';
 import '../../widgets/app_header.dart';
 import '../auth/login_sheet.dart';
 import '../booking/booking_sheet.dart';
-import '../trip_detail/trip_detail_screen.dart';
 
 /// «نقل فقط» tab (2026-12-04, replaced «لقطات» in the bottom bar): bus seats only, no hotel.
 /// A date strip like the search page, then «ذهاب وعودة» / «ذهاب فقط» / «من مكة».
@@ -86,9 +85,9 @@ class _TransportScreenState extends State<TransportScreen> {
     final code = CountryState.selected.value?.code ?? 'SA';
     final city = CountryState.selectedCityId.value;
     final res = await Future.wait([
-      state.fetchTrips(countryCode: code, priorityCityId: city, leg: 'go'),
-      state.fetchTrips(countryCode: code, priorityCityId: city, leg: 'return'),
-      state.fetchTrips(countryCode: code, priorityCityId: city, leg: 'round'),
+      state.fetchTrips(countryCode: code, priorityCityId: city, leg: 'go', plainNames: true),
+      state.fetchTrips(countryCode: code, priorityCityId: city, leg: 'return', plainNames: true),
+      state.fetchTrips(countryCode: code, priorityCityId: city, leg: 'round', plainNames: true),
     ]);
     if (!mounted) return;
     setState(() {
@@ -364,14 +363,13 @@ class _TransportScreenState extends State<TransportScreen> {
     final to = go ? 'مكة' : city;
     final times = go ? t.departureTimesOn(_date) : t.returnTimes;
     final backTimes = round ? ret.returnTimes : const <String>[];
-    final trip = t.toTrip(day: _date);
     final daily = t.scheduleType == 'daily';
     final price = t.priceOn(_date); // the leg's price from the server (go / return / round) on the chosen day
     final cur = t.currency.split(' ').first;
 
     return GestureDetector(
-      onTap: () => Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => TripDetailScreen(trip: trip))),
+      // 2026-12-28: a bus seat has no trip page (hotel, rooms) — the whole card opens the booking.
+      onTap: () => _book(t),
       child: Container(
         margin: const EdgeInsets.only(bottom: 14),
         decoration: BoxDecoration(
@@ -406,11 +404,19 @@ class _TransportScreenState extends State<TransportScreen> {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(t.companyName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF111827))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(t.companyName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF111827))),
+                    // same label as the website's cards
+                    Text(_ar ? 'نقل فقط · بدون فندق' : 'Bus only · no hotel',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFB45309))),
+                  ]),
                 ),
                 if (t.busType != null)
                   _tag(tr('trip.card.bus_seats').replaceAll(':n', t.busType!)),

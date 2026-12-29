@@ -8,6 +8,7 @@ const _options = PayOptions(currency: 'SAR', items: [
   PayOption(method: 'visa', feePercent: 4, total: '22.88'),
   PayOption(method: 'apple_pay_mada', feePercent: 0, total: '22.00'),
   PayOption(method: 'apple_pay', feePercent: 4, total: '22.88'),
+  PayOption(method: 'tamara', feePercent: 8.8, total: '23.94'),
 ]);
 
 void main() {
@@ -46,4 +47,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(picked, ['apple_pay']);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('Tamara: shows its total without the percent', (tester) async {
+    final picked = await open(tester);
+    expect(find.text('23.94 SAR'), findsOneWidget);
+    expect(find.textContaining('8.8'), findsNothing);
+    await tester.ensureVisible(find.text('23.94 SAR'));
+    await tester.tap(find.text('23.94 SAR'));
+    await tester.pumpAndSettle();
+    expect(picked, ['tamara']);
+  }, variant: const TargetPlatformVariant(
+      {TargetPlatform.android, TargetPlatform.iOS}));
 }

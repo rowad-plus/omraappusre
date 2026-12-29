@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/umrah/umrah_screen.dart';
 import 'screens/umrah_results/umrah_results_screen.dart';
 import 'screens/assistant/assistant_screen.dart';
+import 'screens/design/design_hub_screen.dart';
 import 'screens/more/bookings_tab.dart';
 import 'screens/transport/transport_screen.dart';
 import 'screens/more/more_screen.dart';
@@ -207,12 +208,20 @@ class _AppShellState extends State<AppShell> {
     CountryState.selectedCityName.addListener(save);
   }
 
+  // The third tab depends on the country and on whether «رفيق» is open.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: Listenable.merge([CountryState.selected, AssistantService.start]),
+      builder: (context, _) => _shell(context));
+
+  Widget _shell(BuildContext context) {
     final screens = [
       const UmrahScreen(),
       const BookingsTab(), // 2026-11-28: was DesignHubScreen
-      const TransportScreen(), // 2026-12-04: «نقل فقط» (was PhotosScreen, now in «المزيد»)
+      if (!AppBottomNavBar.inEgypt)
+        const TransportScreen()
+      else
+        const DesignHubScreen(), // 2026-12-04: «نقل فقط» (was PhotosScreen, now in «المزيد»)
       const MoreScreen(),
       const UmrahResultsScreen(), // NavState.searchTab
     ];

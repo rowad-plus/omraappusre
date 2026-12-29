@@ -121,6 +121,19 @@ class _BookingSheetState extends State<BookingSheet> {
   /// 2026-11-28: deposit % paid now for «الدفع عند الباص», and the admin WhatsApp switch.
   double _busDeposit = 0;
   bool _waBooking = true;
+
+  /// 2026-12-28: no online payment in Egypt now — the booking is a request and the office contacts the pilgrim.
+  late bool _onlinePayment = !_egp;
+  bool get _egp => RegExp('EGP|جنيه').hasMatch(widget.trip.price);
+
+  /// The number typed here, for the login sheet (so it is not typed twice).
+  String? get _loginPhone {
+    final d = _waCtrl.text.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (d.startsWith('+')) return d;
+    if (RegExp(r'^0?1[0125]\d{8}$').hasMatch(d)) return '+20${d.replaceFirst(RegExp(r'^0'), '')}';
+    if (RegExp(r'^0?5\d{8}$').hasMatch(d)) return '+966${d.replaceFirst(RegExp(r'^0'), '')}';
+    return null;
+  }
   bool _payAtBus = false;
 
   /// 2026-12-23: the customer tapped a payment option (keeps their choice on reload).
@@ -325,6 +338,7 @@ class _BookingSheetState extends State<BookingSheet> {
       _payAtBusAvailable = detail?.payAtBus ?? false;
       _busDeposit = detail?.payAtBusDeposit ?? 0;
       _waBooking = detail?.whatsappBooking ?? true;
+      _onlinePayment = detail?.onlinePayment ?? _onlinePayment;
       _images = (detail?.images ?? const <String>[])
           .where((u) => u.isNotEmpty)
           .toList();
@@ -332,6 +346,7 @@ class _BookingSheetState extends State<BookingSheet> {
       // 2026-12-23: Saudi trips with a deposit start on «ادفع عند الباص» (same as the website).
       _depositFirst = detail?.payAtBusDefault ?? false;
       if (!_payMethodTouched) _payAtBus = _depositFirst;
+      if (!_onlinePayment) _payAtBusAvailable = false;
       if (!_payAtBusAvailable) _payAtBus = false;
       _datesLoading = false;
       if (_privateRoom) Future.microtask(_refreshPrivateRoomQuote);
@@ -417,7 +432,7 @@ class _BookingSheetState extends State<BookingSheet> {
     // Guests log in from here and the booking continues with the same form.
     if (!context.read<AppState>().isLoggedIn) {
       setState(() => _error = null);
-      await openLoginSheet(context, toSearch: false);
+      await openLoginSheet(context, toSearch: false, phone: _loginPhone, name: _nameCtrl.text.trim());
       if (!mounted || !context.read<AppState>().isLoggedIn) return;
       _prefillContact();
     }
@@ -448,7 +463,7 @@ class _BookingSheetState extends State<BookingSheet> {
     if (!mounted) return;
     if (result.unauthorized) {
       setState(() => _submitting = false);
-      await openLoginSheet(context, toSearch: false);
+      await openLoginSheet(context, toSearch: false, phone: _loginPhone, name: _nameCtrl.text.trim());
       if (mounted && context.read<AppState>().isLoggedIn) {
         await _submit(viaWhatsapp: viaWhatsapp);
       }
@@ -768,7 +783,9 @@ class _BookingSheetState extends State<BookingSheet> {
                       const SizedBox(height: 14),
                       _sectionCard(
                         icon: FontAwesomeIcons.wallet,
-                        title: tr('booking.payMethod.title'),
+                        title: _onlinePayment
+                            ? tr('booking.payMethod.title')
+                            : (LocaleState.locale.value.languageCode == 'ar' ? 'أو احجز مع المكتب مباشرة' : 'Or book with the office directly'),
                         child: _payMethodSection(),
                       ),
                     ],
@@ -788,7 +805,8 @@ class _BookingSheetState extends State<BookingSheet> {
                     const SizedBox(height: 14),
                     _priceSummaryCard(),
                     // 2026-11-12: trip photos + videos as squares at the very bottom.
-                    if (_images.isNotEmpty || _videos.isNotEmpty) ...[
+                    // bus seat: no trip photos (they show the hotel and rooms)
+                    if (widget.trip.oneWayLeg == null && (_images.isNotEmpty || _videos.isNotEmpty)) ...[
                       const SizedBox(height: 14),
                       _sectionCard(
                         icon: FontAwesomeIcons.images,
@@ -888,11 +906,13 @@ class _BookingSheetState extends State<BookingSheet> {
         Row(children: [
           FaIcon(icon, size: 15, color: AppColors.blue),
           const SizedBox(width: 8),
-          Text(title,
-              style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.text)),
+          Expanded(
+            child: Text(title,
+                style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text)),
+          ),
         ]),
         const SizedBox(height: 12),
         child,
@@ -911,13 +931,17 @@ class _BookingSheetState extends State<BookingSheet> {
       const SizedBox(height: 10),
       _fieldLabel('${isAr ? 'رقم الواتساب' : 'WhatsApp number'} *'),
       const SizedBox(height: 6),
-      _textField(_waCtrl, '+966 5X XXX XXXX',
+      _textField(_waCtrl, _egp ? '01X XXXX XXXX' : '+966 5X XXX XXXX',
           keyboardType: TextInputType.phone,
           formatters: [WesternDigitsFormatter()],
           ltr: true),
       const SizedBox(height: 8),
       Text(
-          isAr
+          !_onlinePayment
+              ? (isAr
+                  ? 'لا يوجد دفع الآن: أرسل طلبك وسيتواصل معك المكتب من محادثة التطبيق أو على رقمك لتأكيده.'
+                  : 'No payment now: send your request and the office will contact you in the app chat or on your number.')
+              : isAr
               ? 'بيانات المعتمرين (الأسماء والهويات) تُدخلها بعد الدفع من شاشة تتبع الرحلة.'
               : "Travelers' names and IDs are entered after payment, on the trip tracking screen.",
           style: const TextStyle(
@@ -1256,12 +1280,12 @@ class _BookingSheetState extends State<BookingSheet> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_payAtBusAvailable) ...[
         if (_depositFirst) ...[onBusOption, nowOption] else ...[nowOption, onBusOption],
-      ] else
+      ] else if (_onlinePayment)
         nowOption,
       // «احجز عبر واتساب» — saves the booking (no online payment) and opens
       // WhatsApp with its details. Sits under «ادفع عند الباص».
       if (_waBooking) ...[
-        Padding(
+        if (_onlinePayment) Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
             const Expanded(child: Divider(color: AppColors.border)),
@@ -1305,7 +1329,7 @@ class _BookingSheetState extends State<BookingSheet> {
   /// days, price per person).
   Widget _tripMiniCard() {
     final t = widget.trip;
-    final img = t.networkImage;
+    final img = t.oneWayLeg == null ? t.networkImage : null; // bus seat: the bus icon
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -1359,6 +1383,7 @@ class _BookingSheetState extends State<BookingSheet> {
     if (_payAtBusAvailable && _payAtBus) {
       return isAr ? 'احجز مقعدك' : 'Book your seat';
     }
+    if (!_onlinePayment) return isAr ? 'إرسال طلب الحجز' : 'Send booking request';
     return isAr ? 'احجز وادفع الآن' : 'Book & pay now';
   }
 

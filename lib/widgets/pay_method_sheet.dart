@@ -12,7 +12,7 @@ import '../state/locale_state.dart';
 Future<String?> showPayMethodSheet(BuildContext context, PayOptions options) {
   final isIos = defaultTargetPlatform == TargetPlatform.iOS;
   final items = options.items
-      .where((o) => _icons.containsKey(o.method))
+      .where((o) => o.method == 'tamara' || _icons.containsKey(o.method))
       .where((o) => isIos || !o.method.startsWith('apple_pay'))
       .toList();
   return showModalBottomSheet<String>(
@@ -57,7 +57,14 @@ Widget _tile(BuildContext context, PayOption o, String currency) {
             border: Border.all(color: AppColors.border, width: 1.5),
             borderRadius: BorderRadius.circular(12)),
         child: Row(children: [
-          FaIcon(_icons[o.method], size: 20, color: AppColors.blue),
+          if (o.method == 'tamara')
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: Image.asset('assets/images/tamara.webp',
+                  width: 44, height: 22, fit: BoxFit.contain),
+            )
+          else
+            FaIcon(_icons[o.method], size: 20, color: AppColors.blue),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -70,9 +77,12 @@ Widget _tile(BuildContext context, PayOption o, String currency) {
                           color: AppColors.text)),
                   const SizedBox(height: 2),
                   Text(
-                      o.feePercent > 0
-                          ? _t('fee').replaceAll(':p', pct)
-                          : _t('noFee'),
+                      // Tamara: only the final total, never its percent.
+                      o.method == 'tamara'
+                          ? _t('installments')
+                          : o.feePercent > 0
+                              ? _t('fee').replaceAll(':p', pct)
+                              : _t('noFee'),
                       style: const TextStyle(
                           fontSize: 11.5, color: AppColors.muted)),
                 ]),
@@ -141,6 +151,19 @@ const _texts = <String, Map<String, String>>{
     'id': 'Apple Pay dengan kartu lain',
     'ur': 'کسی دوسرے کارڈ کے ساتھ Apple Pay',
     'ms': 'Apple Pay dengan kad lain',
+  },
+  'tamara': {
+    'ar': 'تمارا',
+    'en': 'Tamara',
+  },
+  'installments': {
+    'ar': 'قسّم المبلغ على دفعات',
+    'en': 'Split the amount into payments',
+    'fr': 'Payez en plusieurs fois',
+    'tr': 'Tutarı taksitlere bölün',
+    'id': 'Bagi jumlah menjadi beberapa pembayaran',
+    'ur': 'رقم قسطوں میں ادا کریں',
+    'ms': 'Bahagikan jumlah kepada beberapa bayaran',
   },
   'noFee': {
     'ar': 'بدون رسوم إضافية',

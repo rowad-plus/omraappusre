@@ -190,6 +190,35 @@ class _TripTrackingScreenState extends State<TripTrackingScreen>
     await _load();
   }
 
+  Future<void> _cancel() async {
+    if (_cancelling) return;
+    setState(() => _cancelling = true);
+    final done = await cancelBookingById(context, widget.bookingId);
+    if (!mounted) return;
+    setState(() => _cancelling = false);
+    if (done) await _load();
+  }
+
+  bool _cancelling = false;
+
+  Widget _cancelButton() => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: OutlinedButton.icon(
+          onPressed: _cancelling ? null : _cancel,
+          icon: _cancelling
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.red))
+              : const FaIcon(FontAwesomeIcons.xmark, size: 16, color: AppColors.red),
+          label: Text(tr('orders.cancel.button'),
+              style: const TextStyle(color: AppColors.red, fontSize: 14.5, fontWeight: FontWeight.w800)),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: AppColors.red),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+      );
+
   Future<void> _open(String url) async {
     final ok =
         await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
@@ -263,6 +292,7 @@ class _TripTrackingScreenState extends State<TripTrackingScreen>
                         ),
                       ),
                       const SizedBox(height: 12),
+                      if (d.canCancel) _cancelButton(),
                       if (_officeCheck != null) _officeCheckCard(_officeCheck!),
                       _peopleCard(d),
                       _stagesCard(d),

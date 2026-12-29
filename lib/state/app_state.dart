@@ -280,9 +280,12 @@ class AppState extends ChangeNotifier {
       int? companyId,
       int? cityId,
       int? priorityCityId,
-      String? leg}) async {
+      String? leg,
+      bool plainNames = false}) async {
     try {
       final res = await api.get('/umrah-trips', {
+        // the server writes «بدون فندق ·» before the office name for older apps; this screen has its own label
+        if (plainNames) 'plain_names': 1,
         // parts: one entry for the day bus and one for the evening bus (2026-12-25)
         if (leg != null) ...{'leg': leg, 'parts': 1},
         if (countryCode != null) 'country_code': countryCode,

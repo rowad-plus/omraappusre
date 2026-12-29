@@ -117,6 +117,8 @@ class ApiTrip {
 
   /// 2026-12-23: the server says «ادفع عند الباص» starts selected.
   final bool payAtBusDefault;
+  /// false = no online payment in the trip's country now (Egypt): the booking is a request to the office. null = older server / list row.
+  final bool? onlinePayment;
 
   /// «احجز عبر واتساب» switched on by the admin.
   final bool whatsappBooking;
@@ -210,6 +212,7 @@ class ApiTrip {
     this.returnTimes = const [],
     this.payAtBusDeposit = 0,
     this.payAtBusDefault = false,
+    this.onlinePayment,
     this.whatsappBooking = true,
     this.gallery = const [],
     this.cardVideo,
@@ -298,6 +301,7 @@ class ApiTrip {
       returnTimes: (j['return_times'] as List<dynamic>? ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toList(),
       payAtBusDeposit: (j['pay_at_bus_deposit'] as num?)?.toDouble() ?? 0,
       payAtBusDefault: j['pay_at_bus_default'] == true,
+      onlinePayment: j['online_payment'] as bool?,
       whatsappBooking: j['whatsapp_booking'] != false && j['whatsapp_booking'] != 0,
       gallery: (j['gallery'] as List<dynamic>? ?? []).map((e) => '$e').toList(),
       cardVideo: j['card_video'] as String?,

@@ -85,7 +85,11 @@ class ApiTracking {
     this.applicantPhone,
     this.travelers = const [],
     this.ticket,
+    this.canCancel = false,
   });
+
+  /// Still pending and unpaid: the pilgrim may cancel it here.
+  final bool canCancel;
 
   bool get isTerminated => status == 'cancelled' || status == 'rejected';
 
@@ -136,6 +140,7 @@ class ApiTracking {
       travelers: ((j['travelers'] as List<dynamic>?) ?? const [])
           .map((t) => TrackingTraveler.fromJson(t as Map<String, dynamic>))
           .toList(),
+      canCancel: j['can_cancel'] == true,
       ticket: j['ticket'] is Map ? (j['ticket'] as Map).cast<String, dynamic>() : null,
     );
   }

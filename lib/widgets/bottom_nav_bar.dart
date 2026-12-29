@@ -3,6 +3,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../core/theme/app_colors.dart';
 import '../l10n/translations.dart';
 import '../services/assistant_service.dart';
+import '../state/country_state.dart';
 import '../state/locale_state.dart';
 
 class BottomNavItemData {
@@ -19,8 +20,12 @@ class BottomNavItemData {
 /// [onSearchTap] and is highlighted while [searchActive].
 class AppBottomNavBar extends StatelessWidget {
   /// «رفيق» takes the place of «حجوزاتي» (then first in «المزيد») wherever the assistant is open.
-  static bool get showsAssistant =>
-      AssistantService.start.value != null && LocaleState.locale.value.languageCode == 'ar';
+  /// 2026-12-28 (owner): in every language of the app; the chat itself answers in Arabic.
+  static bool get showsAssistant => AssistantService.start.value != null;
+
+  /// 2026-12-28: Egypt has no bus-only trips. There the third tab is «صمّم عمرتك»
+  /// (offices answer with priced offers). Everywhere else: «نقل فقط».
+  static bool get inEgypt => CountryState.selected.value?.code == 'EG';
 
   static List<BottomNavItemData> get items => [
         BottomNavItemData(
@@ -28,12 +33,18 @@ class AppBottomNavBar extends StatelessWidget {
             label: tr('nav.home'),
             accent: AppColors.green),
         if (showsAssistant)
-          const BottomNavItemData(icon: FontAwesomeIcons.solidCommentDots, label: 'رفيق')
+          BottomNavItemData(
+              icon: FontAwesomeIcons.solidCommentDots,
+              label: const ['ar', 'ur'].contains(LocaleState.locale.value.languageCode) ? 'رفيق' : 'Rafiq')
         else
           BottomNavItemData(
               icon: FontAwesomeIcons.solidCalendarCheck, label: tr('orders.title')),
-        BottomNavItemData(
-            icon: FontAwesomeIcons.bus, label: tr('nav.transport')),
+        if (!inEgypt)
+          BottomNavItemData(
+              icon: FontAwesomeIcons.bus, label: tr('nav.transport'))
+        else
+          BottomNavItemData(
+              icon: FontAwesomeIcons.wandMagicSparkles, label: tr('nav.design')),
         BottomNavItemData(
             icon: FontAwesomeIcons.ellipsis, label: tr('nav.more')),
       ];

@@ -58,8 +58,11 @@ Future<bool?> payForBooking(BuildContext context, int apiId) async {
 /// Returns true if the booking was actually cancelled.
 Future<bool> cancelOrder(BuildContext context, Order order) async {
   final apiId = order.apiId;
-  if (apiId == null) return false;
+  return apiId == null ? false : cancelBookingById(context, apiId);
+}
 
+/// Same, by booking id (also used by «إلغاء الحجز» on the tracking screen).
+Future<bool> cancelBookingById(BuildContext context, int apiId) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
