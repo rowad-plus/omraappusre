@@ -40,7 +40,10 @@ void waClose(BuildContext context) {
 class ChatBackend {
   final Future<Map<String, dynamic>> Function(int after) load;
   final Future<Map<String, dynamic>> Function(Map<String, String> fields, {List<int>? bytes, String? fileName}) send;
-  const ChatBackend({required this.load, required this.send});
+
+  /// chat-booking-20261230: «ادفع الآن» inside the chat, shown while the server says chat.pay_due.
+  final Future<void> Function(BuildContext context)? pay;
+  const ChatBackend({required this.load, required this.send, this.pay});
 }
 
 class ChatListBackend {
@@ -554,11 +557,35 @@ class _WaChatScreenState extends State<WaChatScreen> {
                     ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)))
                     : _list(note),
           ),
+          if (widget.backend.pay != null && _chat['pay_due'] != null) _payBar('${_chat['pay_due']}'),
           if (canSend) _composer() else _readOnlyBar(note),
         ]),
       ),
     );
   }
+
+  bool _paying = false;
+
+  Widget _payBar(String due) => Container(
+        color: Colors.white,
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7A5A12), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+          onPressed: _paying
+              ? null
+              : () async {
+                  setState(() => _paying = true);
+                  try {
+                    await widget.backend.pay!(context);
+                  } finally {
+                    if (mounted) setState(() => _paying = false);
+                  }
+                  _load();
+                },
+          icon: const Icon(Icons.lock_outline, size: 20),
+          label: Text('الرحلة متوفرة، ادفع $due ريال الآن', style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+        ),
+      );
 
   Widget _list(String? note) {
     // reversed list: index 0 = newest (bottom)

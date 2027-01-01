@@ -123,6 +123,9 @@ class ApiTrip {
   /// «احجز عبر واتساب» switched on by the admin.
   final bool whatsappBooking;
 
+  /// chat-booking-20261230: «احجز عبر الشات» instead of WhatsApp, switched on per office by the admin.
+  final bool chatBooking;
+
   /// 2026-11-27: private rooms the company priced, {persons: whole-room price}, 1-4 people.
   final Map<int, double> roomOptions;
 
@@ -214,6 +217,7 @@ class ApiTrip {
     this.payAtBusDefault = false,
     this.onlinePayment,
     this.whatsappBooking = true,
+    this.chatBooking = false,
     this.gallery = const [],
     this.cardVideo,
     this.roomOptions = const {},
@@ -303,6 +307,7 @@ class ApiTrip {
       payAtBusDefault: j['pay_at_bus_default'] == true,
       onlinePayment: j['online_payment'] as bool?,
       whatsappBooking: j['whatsapp_booking'] != false && j['whatsapp_booking'] != 0,
+      chatBooking: j['chat_booking'] == true || j['chat_booking'] == 1,
       gallery: (j['gallery'] as List<dynamic>? ?? []).map((e) => '$e').toList(),
       cardVideo: j['card_video'] as String?,
       roomOptions: {

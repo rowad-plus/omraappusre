@@ -16,6 +16,7 @@ import '../../state/locale_state.dart';
 import '../../utils/western_digits_formatter.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/country_picker_sheet.dart';
+import '../../services/chat_backend.dart';
 import '../../services/payment_launcher.dart';
 import '../auth/login_sheet.dart';
 import 'trip_tracking_screen.dart';
@@ -121,6 +122,7 @@ class _BookingSheetState extends State<BookingSheet> {
   /// 2026-11-28: deposit % paid now for «الدفع عند الباص», and the admin WhatsApp switch.
   double _busDeposit = 0;
   bool _waBooking = true;
+  bool _chatBooking = false; // chat-booking-20261230
 
   /// 2026-12-28: no online payment in Egypt now — the booking is a request and the office contacts the pilgrim.
   late bool _onlinePayment = !_egp;
@@ -338,6 +340,7 @@ class _BookingSheetState extends State<BookingSheet> {
       _payAtBusAvailable = detail?.payAtBus ?? false;
       _busDeposit = detail?.payAtBusDeposit ?? 0;
       _waBooking = detail?.whatsappBooking ?? true;
+      _chatBooking = detail?.chatBooking ?? false;
       _onlinePayment = detail?.onlinePayment ?? _onlinePayment;
       _images = (detail?.images ?? const <String>[])
           .where((u) => u.isNotEmpty)
@@ -389,7 +392,7 @@ class _BookingSheetState extends State<BookingSheet> {
       _nameCtrl.text.trim().isNotEmpty &&
       _waCtrl.text.replaceAll(RegExp(r'\D'), '').length >= 8;
 
-  Future<void> _submit({bool viaWhatsapp = false}) async {
+  Future<void> _submit({bool viaWhatsapp = false, bool viaChat = false}) async {
     if (_submitting) return;
 
     if (_datesLoading) return;
@@ -454,6 +457,7 @@ class _BookingSheetState extends State<BookingSheet> {
           rooms: _roomsOffered ? _roomsShown : null,
           payAtBus: _payAtBusAvailable && _payAtBus,
           viaWhatsapp: viaWhatsapp,
+          viaChat: viaChat,
           leg: widget.trip.oneWayLeg,
           part: widget.trip.legPart,
           returnSlot: _chosenReturn,
@@ -465,7 +469,7 @@ class _BookingSheetState extends State<BookingSheet> {
       setState(() => _submitting = false);
       await openLoginSheet(context, toSearch: false, phone: _loginPhone, name: _nameCtrl.text.trim());
       if (mounted && context.read<AppState>().isLoggedIn) {
-        await _submit(viaWhatsapp: viaWhatsapp);
+        await _submit(viaWhatsapp: viaWhatsapp, viaChat: viaChat);
       }
       return;
     }
@@ -482,6 +486,17 @@ class _BookingSheetState extends State<BookingSheet> {
     // 'unconfirmed' (no online payment configured for this country) just
     // stays a plain booking request, same as before this payment flow existed.
     final bookingId = result.bookingId;
+
+    // chat-booking-20261230: the request is saved and its chat opens (office + customer service);
+    // tracking stays underneath, so «back» lands on the booking.
+    if (viaChat && bookingId != null) {
+      setState(() => _submitting = false);
+      final nav = Navigator.of(context);
+      final chat = bookingChatRoute(context.read<AppState>().api, bookingId);
+      _openTracking(bookingId);
+      nav.push(chat);
+      return;
+    }
 
     // WhatsApp booking: saved as a real booking (no gateway) — open the
     // chat with every detail, then land on tracking like the website does.
@@ -779,7 +794,7 @@ class _BookingSheetState extends State<BookingSheet> {
                       ),
                     // 2026-12-04: pay method card also holds «احجز عبر واتساب»
                     // (under «ادفع عند الباص»), no longer beside the confirm button.
-                    if (_payAtBusAvailable || _waBooking) ...[
+                    if (_payAtBusAvailable || _waBooking || _chatBooking) ...[
                       const SizedBox(height: 14),
                       _sectionCard(
                         icon: FontAwesomeIcons.wallet,
@@ -1284,7 +1299,7 @@ class _BookingSheetState extends State<BookingSheet> {
         nowOption,
       // «احجز عبر واتساب» — saves the booking (no online payment) and opens
       // WhatsApp with its details. Sits under «ادفع عند الباص».
-      if (_waBooking) ...[
+      if (_waBooking || _chatBooking) ...[
         if (_onlinePayment) Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
@@ -1298,10 +1313,10 @@ class _BookingSheetState extends State<BookingSheet> {
           ]),
         ),
         OutlinedButton.icon(
-          onPressed: _submitting ? null : () => _submit(viaWhatsapp: true),
-          icon: const FaIcon(FontAwesomeIcons.whatsapp,
-              size: 20, color: Color(0xFF136B3A)),
-          label: Text(tr('booking.whatsapp.button'),
+          onPressed: _submitting ? null : () => _chatBooking ? _submit(viaChat: true) : _submit(viaWhatsapp: true),
+          icon: FaIcon(_chatBooking ? FontAwesomeIcons.comments : FontAwesomeIcons.whatsapp,
+              size: 20, color: const Color(0xFF136B3A)),
+          label: Text(_chatBooking ? (isAr ? 'احجز عبر الشات' : 'Book by chat') : tr('booking.whatsapp.button'),
               style: const TextStyle(
                   color: Color(0xFF136B3A),
                   fontSize: 14.5,
@@ -1316,7 +1331,9 @@ class _BookingSheetState extends State<BookingSheet> {
         ),
         const SizedBox(height: 6),
         Text(
-            isAr
+            _chatBooking
+                ? (isAr ? 'تتكلم مع المكتب وخدمة العملاء هنا في التطبيق، وتدفع بعد تأكيد التوافر' : 'Talk to the office and customer service here in the app; you pay after they confirm')
+                : isAr
                 ? 'نرسل تفاصيل حجزك للشركة على واتساب وتكمل معهم مباشرة'
                 : 'We send your booking details on WhatsApp and you complete it with them',
             textAlign: TextAlign.center,

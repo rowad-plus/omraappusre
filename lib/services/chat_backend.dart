@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../widgets/whatsapp_chat.dart';
+import '../widgets/order_actions.dart';
 import 'api_client.dart';
 
 ChatBackend customerChatBackend(ApiClient api, int bookingId) => ChatBackend(
@@ -14,11 +15,14 @@ ChatBackend customerChatBackend(ApiClient api, int bookingId) => ChatBackend(
             : await api.postMultipart('/bookings/$bookingId/chat', fields, files: [MapEntry('file::${fileName ?? 'voice.m4a'}', bytes)]);
         return ((r as Map)['message'] as Map).cast<String, dynamic>();
       },
+      pay: (context) => payForBooking(context, bookingId), // the chat drops the button once the server has the money
     );
+
+Route<void> bookingChatRoute(ApiClient api, int bookingId) => MaterialPageRoute(builder: (_) => WaChatScreen(backend: customerChatBackend(api, bookingId)));
 
 Future<void> openBookingChat(BuildContext context, int bookingId) {
   final api = context.read<AppState>().api;
-  return Navigator.of(context).push(MaterialPageRoute(builder: (_) => WaChatScreen(backend: customerChatBackend(api, bookingId))));
+  return Navigator.of(context).push(bookingChatRoute(api, bookingId));
 }
 
 Future<void> openChatList(BuildContext context, String title) {
