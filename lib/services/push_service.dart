@@ -48,6 +48,9 @@ class PushService {
   /// إشعار فتح التطبيق وهو مقفول خالص — بيتقرا مرة واحدة بعد ما الواجهة تجهز.
   Map<String, dynamic>? pendingLaunchTap;
 
+  /// Nobody listens yet (the app is still starting, or the login page is open): kept and opened right after.
+  void _tap(Map<String, dynamic> d) => _taps.hasListener ? _taps.add(d) : pendingLaunchTap = d;
+
   Future<void> init() async {
     try {
       await Firebase.initializeApp();
@@ -67,7 +70,7 @@ class PushService {
         final payload = response.payload;
         if (payload == null || payload.isEmpty) return;
         try {
-          _taps.add(Map<String, dynamic>.from(jsonDecode(payload) as Map));
+          _tap(Map<String, dynamic>.from(jsonDecode(payload) as Map));
         } catch (_) {}
       },
     );
@@ -84,11 +87,19 @@ class PushService {
     });
 
     FirebaseMessaging.onMessageOpenedApp.listen((m) {
-      _taps.add(m.data);
+      _tap(m.data);
       LiveUpdates.instance.ping();
     });
     final initial = await FirebaseMessaging.instance.getInitialMessage();
     if (initial != null) pendingLaunchTap = initial.data;
+    // A notification shown while the app was open, tapped after the app was closed.
+    if (initial == null) {
+      try {
+        final l = await _local.getNotificationAppLaunchDetails();
+        final p = l?.didNotificationLaunchApp == true ? l!.notificationResponse?.payload : null;
+        if (p != null && p.isNotEmpty) pendingLaunchTap = Map<String, dynamic>.from(jsonDecode(p) as Map);
+      } catch (_) {}
+    }
 
     _ready = true;
   }

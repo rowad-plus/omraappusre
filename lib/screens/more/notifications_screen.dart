@@ -133,7 +133,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       context.read<AppState>().markNotificationRead(n.id);
     }
     // إشعار خاص بحجز → يفتح صفحة العمرة مع تمييز الإشعار.
-    if (n.bookingId != null) {
+    if (n.bookingId != null || n.data['design_request_id'] != null) {
       await openNotificationTarget({...n.data, 'notification_id': n.id});
     }
   }

@@ -11,7 +11,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
-import 'package:url_launcher/url_launcher.dart';
+
+import 'chat_media.dart';
 
 class WaColors {
   static const bar = Color(0xFF008069);
@@ -170,7 +171,8 @@ class _WaChatListScreenState extends State<WaChatListScreen> {
     final title = '${r['title'] ?? ''}';
     return InkWell(
       onTap: () async {
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WaChatScreen(backend: widget.chatFor((r['booking_id'] as num).toInt()))));
+        final id = (r['booking_id'] as num).toInt();
+        await openChatOnce(Navigator.of(context), id, (_) => WaChatScreen(backend: widget.chatFor(id)));
         _load(quiet: true);
       },
       child: Padding(
@@ -433,7 +435,7 @@ class _WaChatScreenState extends State<WaChatScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              _MapPreview(lat: pos.latitude, lng: pos.longitude, height: 150),
+              ChatMap(lat: pos.latitude, lng: pos.longitude, height: 150, tap: false),
               const SizedBox(height: 12),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -660,17 +662,12 @@ class _WaChatScreenState extends State<WaChatScreen> {
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _ImageViewer(url: url, local: local))),
           child: ClipRRect(borderRadius: BorderRadius.circular(8), child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: 320), child: img)),
         ),
-        if (cap.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: Text(cap, style: const TextStyle(fontSize: 15, color: WaColors.text))),
+        if (cap.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 0), child: ChatText(cap, style: const TextStyle(fontSize: 15, color: WaColors.text))),
         Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 0), child: meta),
       ]);
     } else if (type == 'meeting') {
       final lat = (m.d['lat'] as num?)?.toDouble();
       final lng = (m.d['lng'] as num?)?.toDouble();
-      void open() {
-        if (lat != null && lng != null) {
-          launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng'), mode: LaunchMode.externalApplication);
-        }
-      }
       content = SizedBox(
         width: 250,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -685,20 +682,10 @@ class _WaChatScreenState extends State<WaChatScreen> {
           ),
           if (lat != null && lng != null) ...[
             const SizedBox(height: 6),
-            GestureDetector(onTap: open, child: ClipRRect(borderRadius: BorderRadius.circular(8), child: _MapPreview(lat: lat, lng: lng, height: 120, width: 250))),
+            ChatMap(lat: lat, lng: lng, height: 120, width: 250),
           ],
           if ('${m.d['text'] ?? ''}'.isNotEmpty)
-            Padding(padding: const EdgeInsets.fromLTRB(2, 6, 2, 0), child: Text('${m.d['text']}', style: const TextStyle(fontSize: 14.5, color: WaColors.text, height: 1.4))),
-          if (lat != null && lng != null)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: const Color(0xFF027EB5), padding: EdgeInsets.zero),
-                onPressed: open,
-                icon: const Icon(Icons.directions, size: 18),
-                label: const Text('الاتجاهات في الخرائط'),
-              ),
-            ),
+            Padding(padding: const EdgeInsets.fromLTRB(2, 6, 2, 0), child: ChatText('${m.d['text']}', style: const TextStyle(fontSize: 14.5, color: WaColors.text, height: 1.4))),
           Align(alignment: AlignmentDirectional.centerEnd, child: meta),
         ]),
       );
@@ -706,10 +693,7 @@ class _WaChatScreenState extends State<WaChatScreen> {
       final lat = (m.d['lat'] as num?)?.toDouble();
       final lng = (m.d['lng'] as num?)?.toDouble();
       content = Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-        GestureDetector(
-          onTap: lat == null ? null : () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng'), mode: LaunchMode.externalApplication),
-          child: ClipRRect(borderRadius: BorderRadius.circular(8), child: _MapPreview(lat: lat ?? 0, lng: lng ?? 0, height: 140, width: 240)),
-        ),
+        if (lat != null && lng != null) ChatMap(lat: lat, lng: lng, width: 250, label: m.d['text'] as String?),
         Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 0), child: meta),
       ]);
     } else if (type == 'voice') {
@@ -718,10 +702,18 @@ class _WaChatScreenState extends State<WaChatScreen> {
         Padding(padding: const EdgeInsetsDirectional.only(start: 4, bottom: 2), child: meta),
       ]);
     } else {
-      content = Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.end, spacing: 8, children: [
-        Text('${m.d['text'] ?? ''}', style: const TextStyle(fontSize: 15.5, color: WaColors.text, height: 1.35)),
+      // chat-links-20270101: a map link shows its place, any other link its card, and every link opens
+      final lat = (m.d['lat'] as num?)?.toDouble(), lng = (m.d['lng'] as num?)?.toDouble();
+      final link = m.d['link'];
+      final words = Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.end, spacing: 8, children: [
+        ChatText('${m.d['text'] ?? ''}', style: const TextStyle(fontSize: 15.5, color: WaColors.text, height: 1.35)),
         Padding(padding: const EdgeInsets.only(top: 4), child: meta),
       ]);
+      content = lat != null && lng != null
+          ? SizedBox(width: 250, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [ChatMap(lat: lat, lng: lng, width: 250), words]))
+          : ChatLinkCard.has(link)
+              ? SizedBox(width: 250, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [ChatLinkCard(link as Map), const SizedBox(height: 6), words]))
+              : words;
     }
 
     return Align(
@@ -877,62 +869,6 @@ class _BlinkDotState extends State<_BlinkDot> with SingleTickerProviderStateMixi
   void dispose() { c.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) => FadeTransition(opacity: c, child: const Icon(Icons.mic, color: Colors.red, size: 22));
-}
-
-/// Map-like tile drawn locally (no map key needed); tap opens Google Maps.
-class _MapPreview extends StatelessWidget {
-  final double lat, lng, height;
-  final double? width;
-  const _MapPreview({required this.lat, required this.lng, required this.height, this.width});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: width ?? double.infinity,
-      height: height,
-      child: Stack(fit: StackFit.expand, children: [
-        CustomPaint(painter: _MapPainter()),
-        const Center(child: Padding(padding: EdgeInsets.only(bottom: 22), child: Icon(Icons.location_on, color: Color(0xFFE53935), size: 44))),
-        PositionedDirectional(
-          start: 0, end: 0, bottom: 0,
-          child: Container(
-            color: Colors.white.withValues(alpha: .92),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(children: [
-              const Icon(Icons.map_outlined, size: 16, color: WaColors.bar),
-              const SizedBox(width: 6),
-              const Expanded(child: Text('الموقع — اضغط للفتح في الخرائط', style: TextStyle(fontSize: 12.5, color: WaColors.text))),
-              Text('${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}', textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 10.5, color: WaColors.meta)),
-            ]),
-          ),
-        ),
-      ]),
-    );
-  }
-}
-
-class _MapPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size s) {
-    canvas.drawRect(Offset.zero & s, Paint()..color = const Color(0xFFE8F0E3));
-    final park = Paint()..color = const Color(0xFFCDE6C0);
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(s.width * .62, s.height * .08, s.width * .3, s.height * .3), const Radius.circular(8)), park);
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(s.width * .05, s.height * .55, s.width * .22, s.height * .25), const Radius.circular(8)), park);
-    final road = Paint()..color = Colors.white..strokeWidth = 7..style = PaintingStyle.stroke;
-    final minor = Paint()..color = Colors.white..strokeWidth = 3..style = PaintingStyle.stroke;
-    canvas.drawLine(Offset(0, s.height * .45), Offset(s.width, s.height * .38), road);
-    canvas.drawLine(Offset(s.width * .4, 0), Offset(s.width * .48, s.height), road);
-    for (final f in [.15, .3, .7, .85]) {
-      canvas.drawLine(Offset(s.width * f, 0), Offset(s.width * (f + .04), s.height), minor);
-    }
-    canvas.drawLine(Offset(0, s.height * .78), Offset(s.width, s.height * .72), minor);
-    canvas.drawLine(Offset(0, s.height * .16), Offset(s.width, s.height * .12), minor);
-    final water = Paint()..color = const Color(0xFFAADAFF);
-    canvas.drawCircle(Offset(s.width * .9, s.height * .85), s.height * .22, water);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _VoiceNote extends StatefulWidget {

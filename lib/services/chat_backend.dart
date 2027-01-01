@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
+import '../widgets/chat_media.dart';
 import '../widgets/whatsapp_chat.dart';
 import '../widgets/order_actions.dart';
 import 'api_client.dart';
@@ -22,7 +23,7 @@ Route<void> bookingChatRoute(ApiClient api, int bookingId) => MaterialPageRoute(
 
 Future<void> openBookingChat(BuildContext context, int bookingId) {
   final api = context.read<AppState>().api;
-  return Navigator.of(context).push(bookingChatRoute(api, bookingId));
+  return openChatOnce(Navigator.of(context), bookingId, (_) => WaChatScreen(backend: customerChatBackend(api, bookingId)));
 }
 
 Future<void> openChatList(BuildContext context, String title) {

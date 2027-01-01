@@ -20,9 +20,15 @@ int? _asInt(dynamic v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
 /// يفتح المكان المناسب لإشعار: صفحة الحجز (العمرة) لو فيه booking_id —
 /// مع تمييز الإشعار نفسه — وإلا شاشة الإشعارات.
 Future<void> openNotificationTarget(Map<String, dynamic> data) async {
+  // chat-links-20270101: a tap that starts the app waits for the first page and the saved session (slow phone or network)
+  for (var i = 0; i < 200; i++) {
+    final c = navigatorKey.currentContext;
+    if (c != null && c.mounted && !c.read<AppState>().sessionLoading) break;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
   final nav = navigatorKey.currentState;
   final ctx = navigatorKey.currentContext;
-  if (nav == null || ctx == null) return;
+  if (nav == null || ctx == null || !ctx.mounted) return;
 
   final bookingId = _asInt(data['booking_id']);
   // ticket-chat-20261219: a chat message opens the conversation

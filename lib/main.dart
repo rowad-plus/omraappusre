@@ -32,9 +32,7 @@ Future<void> main() async {
   final launchTap = PushService.instance.pendingLaunchTap;
   if (launchTap != null) {
     PushService.instance.pendingLaunchTap = null;
-    // Give restoreSession() a moment so the booking request is authenticated.
-    WidgetsBinding.instance.addPostFrameCallback(
-        (_) => Future.delayed(const Duration(milliseconds: 800), () => openNotificationTarget(launchTap)));
+    openNotificationTarget(launchTap); // waits for the page and the session by itself
   }
 }
 
